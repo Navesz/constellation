@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 async function loadWorker() {
@@ -72,6 +73,44 @@ test("server-renders the finished Constellation experience", async () => {
   // :root derives --mono from the font variables, so <html> itself must carry them.
   assert.match(html, /<html lang="pt-BR" class="[^"]+ [^"]+">/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
+});
+
+test("announces a favicon and serves it as an image", async () => {
+  const worker = await loadWorker();
+  const page = await worker.fetch(
+    new Request("http://localhost/", { headers: { accept: "text/html" } }),
+    environment,
+    executionContext,
+  );
+  const link = (await page.text()).match(/<link[^>]*rel="icon"[^>]*>/)?.[0] ?? "";
+  const href = link.match(/href="([^"]+)"/)?.[1];
+
+  assert.match(link, /type="image\/svg\+xml"/);
+  assert.ok(href);
+  const icon = await worker.fetch(
+    new Request(new URL(href, "http://localhost/")),
+    environment,
+    executionContext,
+  );
+  assert.equal(icon.status, 200);
+  assert.match(icon.headers.get("content-type") ?? "", /^image\/svg\+xml\b/);
+  assert.match(await icon.text(), /^<svg\b/);
+});
+
+test("describes a social image that is light and has the announced size", async () => {
+  const image = await readFile(new URL("../public/og.png", import.meta.url));
+  assert.ok(image.byteLength < 300_000, `og.png has ${image.byteLength} bytes`);
+
+  const worker = await loadWorker();
+  const response = await worker.fetch(
+    new Request("http://localhost/", { headers: { accept: "text/html" } }),
+    environment,
+    executionContext,
+  );
+  const html = await response.text();
+  // Width and height sit at fixed offsets of the PNG header.
+  assert.match(html, new RegExp(`property="og:image:width" content="${image.readUInt32BE(16)}"`));
+  assert.match(html, new RegExp(`property="og:image:height" content="${image.readUInt32BE(20)}"`));
 });
 
 test("does not reflect an untrusted forwarded host into social metadata", async () => {

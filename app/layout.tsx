@@ -31,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       type: "website",
       url: siteOrigin,
-      images: [{ url: "/og.png", width: 1732, height: 909, alt: "Constellation profile observatory" }],
+      images: [{ url: "/og.png", width: 1731, height: 909, alt: "Constellation profile observatory" }],
     },
     twitter: {
       card: "summary_large_image",
