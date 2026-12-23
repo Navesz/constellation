@@ -219,7 +219,7 @@ export function buildAuditHtml({ audit, comparison, shareUrl }: AuditReportOptio
     h2 { margin-bottom: 18px; font-size: 1.55rem; }
     h3 { margin-bottom: 6px; }
     a { color: var(--accent); text-underline-offset: 3px; }
-    .eyebrow, dt { color: var(--muted); font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .eyebrow, dt { color: var(--muted); font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
     .profile-name { margin: 12px 0 0; font-size: 1.25rem; font-weight: 700; }
     .profile-bio { max-width: 680px; color: var(--muted); }
     .lead { max-width: 760px; color: var(--muted); }
@@ -238,7 +238,7 @@ export function buildAuditHtml({ audit, comparison, shareUrl }: AuditReportOptio
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: .9rem; }
     th, td { padding: 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-    thead th { color: var(--muted); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
+    thead th { color: var(--muted); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
     .status { white-space: nowrap; }
     .status-unavailable { color: var(--warn); }
     footer { padding-top: 28px; color: var(--muted); font-size: .85rem; }

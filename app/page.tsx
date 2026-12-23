@@ -1643,7 +1643,7 @@ function Observatory() {
 
           <section className="profile-strip" aria-label="Resumo do perfil">
             <div className="identity">
-              <Image src={audit.profile.avatarUrl} alt="" width={72} height={72} unoptimized />
+              <Image src={audit.profile.avatarUrl} alt="" width={96} height={96} unoptimized />
               <div>
                 <span className="eyebrow">perfil observado</span>
                 <h2
@@ -1656,83 +1656,88 @@ function Observatory() {
                 <a href={audit.profile.htmlUrl} target="_blank" rel="noreferrer">
                   @{audit.profile.login} <span aria-hidden="true">↗</span>
                 </a>
+                <p className="profile-bio">{audit.profile.bio || "Perfil sem bio pública."}</p>
               </div>
             </div>
-            <p className="profile-bio">{audit.profile.bio || "Perfil sem bio pública."}</p>
-            <div className="profile-side">
-              <div className="profile-meta">
-                <span><strong>{compactNumber(audit.profile.followers)}</strong> seguidores</span>
-                <span><strong>{compactNumber(audit.profile.following)}</strong> seguindo</span>
-                <span><strong>{compactNumber(audit.profile.publicRepos)}</strong> repositórios</span>
-              </div>
-              <div className="profile-actions">
-                <button
-                  className="refresh-button"
-                  type="button"
-                  onClick={requestAuditRefresh}
-                  disabled={primaryRefreshing}
-                >
-                  {primaryRefreshing ? "Atualizando…" : "Atualizar agora"}
-                </button>
-                <button
-                  className="share-button"
-                  type="button"
-                  onClick={shareCurrentAudit}
-                  disabled={activeShareState === "sharing" || comparisonLoading}
-                >
-                  {activeShareState === "sharing"
-                    ? "Abrindo…"
-                    : activeShareState === "shared"
-                      ? "Compartilhado"
-                      : activeShareState === "copied"
-                        ? "Link copiado"
-                        : "Compartilhar"}
-                </button>
-                <button
-                  className="report-button"
-                  type="button"
-                  onClick={downloadAuditReport}
-                  disabled={comparisonLoading}
-                >
-                  {comparisonLoading ? "Preparando comparação" : "Baixar relatório .md"}
-                </button>
-                <button
-                  className="html-report-button"
-                  type="button"
-                  onClick={downloadAuditHtmlReport}
-                  disabled={comparisonLoading}
-                >
-                  {comparisonLoading ? "Preparando comparação" : "Baixar relatório .html"}
-                </button>
-                <button
-                  className="data-button"
-                  type="button"
-                  onClick={downloadAuditData}
-                  disabled={comparisonLoading}
-                >
-                  {comparisonLoading ? "Preparando comparação" : "Baixar dados .json"}
-                </button>
-                <a
-                  className="api-data-link"
-                  href={buildAuditRequestUrl(audit.profile.login)}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Abrir JSON da API <span aria-hidden="true">↗</span>
-                </a>
-              </div>
-              {activeShareState !== "idle" && activeShareState !== "sharing" ? (
-                <p className={`profile-share-status is-${activeShareState}`} role="status" aria-live="polite">
-                  {activeShareState === "shared"
-                    ? "Auditoria entregue ao menu de compartilhamento."
+            <div className="profile-meta">
+              <span><strong>{compactNumber(audit.profile.followers)}</strong> seguidores</span>
+              <span><strong>{compactNumber(audit.profile.following)}</strong> seguindo</span>
+              <span><strong>{compactNumber(audit.profile.publicRepos)}</strong> repositórios</span>
+            </div>
+            <div className="profile-actions">
+              <button
+                className="refresh-button"
+                type="button"
+                onClick={requestAuditRefresh}
+                disabled={primaryRefreshing}
+              >
+                {primaryRefreshing ? "Atualizando…" : "Atualizar agora"}
+              </button>
+              <button
+                className="share-button"
+                type="button"
+                onClick={shareCurrentAudit}
+                disabled={activeShareState === "sharing" || comparisonLoading}
+              >
+                {activeShareState === "sharing"
+                  ? "Abrindo…"
+                  : activeShareState === "shared"
+                    ? "Compartilhado"
                     : activeShareState === "copied"
-                      ? "Menu nativo indisponível; o link foi copiado."
-                      : activeShareState === "cancelled"
-                        ? "Compartilhamento cancelado; nada foi enviado."
-                        : "Este navegador não permitiu compartilhar. Copie o endereço da barra."}
-                </p>
-              ) : null}
+                      ? "Link copiado"
+                      : "Compartilhar"}
+              </button>
+              <div className="profile-exports" role="group" aria-labelledby="profile-exports-label">
+                <span id="profile-exports-label">
+                  {comparisonLoading ? "Preparando comparação…" : "Exportar"}
+                </span>
+                <div>
+                  <button
+                    type="button"
+                    onClick={downloadAuditReport}
+                    disabled={comparisonLoading}
+                    aria-label="Baixar relatório em Markdown"
+                  >
+                    Markdown
+                  </button>
+                  <button
+                    type="button"
+                    onClick={downloadAuditHtmlReport}
+                    disabled={comparisonLoading}
+                    aria-label="Baixar relatório em HTML"
+                  >
+                    HTML
+                  </button>
+                  <button
+                    type="button"
+                    onClick={downloadAuditData}
+                    disabled={comparisonLoading}
+                    aria-label="Baixar dados em JSON"
+                  >
+                    JSON
+                  </button>
+                  <a
+                    href={buildAuditRequestUrl(audit.profile.login)}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Abrir JSON da API em outra aba"
+                  >
+                    API <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </div>
             </div>
+            {activeShareState !== "idle" && activeShareState !== "sharing" ? (
+              <p className={`profile-share-status is-${activeShareState}`} role="status" aria-live="polite">
+                {activeShareState === "shared"
+                  ? "Auditoria entregue ao menu de compartilhamento."
+                  : activeShareState === "copied"
+                    ? "Menu nativo indisponível; o link foi copiado."
+                    : activeShareState === "cancelled"
+                      ? "Compartilhamento cancelado; nada foi enviado."
+                      : "Este navegador não permitiu compartilhar. Copie o endereço da barra."}
+              </p>
+            ) : null}
           </section>
 
           <section className="comparison-control" aria-labelledby="comparison-control-title">

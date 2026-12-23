@@ -69,6 +69,8 @@ test("server-renders the finished Constellation experience", async () => {
   assert.match(html, /class="skip-link" href="#main-content">Pular para o conteúdo principal/);
   assert.match(html, /<h1 id="main-content" tabindex="-1">Transforme sinais/);
   assert.match(html, /\/og\.png/);
+  // :root derives --mono from the font variables, so <html> itself must carry them.
+  assert.match(html, /<html lang="pt-BR" class="[^"]+ [^"]+">/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
 });
 
