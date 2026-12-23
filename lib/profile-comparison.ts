@@ -1,4 +1,4 @@
-import type { AchievementProgress } from "./achievements";
+import { formatCount, type AchievementProgress } from "./achievements.ts";
 import { normalizeGitHubLogin } from "./github-profile.ts";
 
 export type ComparisonMetricId =
@@ -153,8 +153,8 @@ export function comparisonAchievementLabel(state: ComparisonAchievementState) {
   if (state.measurementKind === "not-public" || state.current === null) {
     return "Progresso não público";
   }
-  if (state.nextThreshold) return `${state.current} de ${state.nextThreshold}`;
-  if (state.measurementKind === "measured") return `${state.current} medidos; selo não visível`;
+  if (state.nextThreshold) return `${formatCount(state.current)} de ${formatCount(state.nextThreshold)}`;
+  if (state.measurementKind === "measured") return `${formatCount(state.current)} medidos; selo não visível`;
   return "Não visível";
 }
 

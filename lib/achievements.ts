@@ -181,6 +181,13 @@ export const achievementDefinitions: AchievementDefinition[] = [
   },
 ];
 
+const countFormatter = new Intl.NumberFormat("pt-BR");
+
+/** The one way a count is written, so a card never disagrees with the metric above it. */
+export function formatCount(value: number) {
+  return countFormatter.format(value);
+}
+
 export function achievementCriteriaLabel(
   achievement: Pick<AchievementProgress, "catalogStatus" | "earningStatus" | "documentationUrl">,
 ) {
@@ -189,6 +196,39 @@ export function achievementCriteriaLabel(
     return "evento histórico com contexto oficial";
   }
   return "critério catalogado; recurso do GitHub em prévia pública";
+}
+
+/**
+ * GitHub's badge can trail the count measured now. A measured count at or past
+ * the next level is not progress towards that level, so it never becomes
+ * "40 de 16": the reading says what was counted and which level the badge shows.
+ */
+export function badgeTrailsCount(
+  achievement: Pick<AchievementProgress, "unlocked" | "tier" | "current" | "thresholds">,
+) {
+  const nextTierThreshold = achievement.thresholds[achievement.tier];
+  return (
+    achievement.unlocked &&
+    achievement.current !== null &&
+    nextTierThreshold !== undefined &&
+    achievement.current >= nextTierThreshold
+  );
+}
+
+export function achievementMilestoneLabel(achievement: AchievementProgress) {
+  if (achievement.earningStatus === "historical") return "Evento encerrado";
+  if (badgeTrailsCount(achievement)) {
+    return `Nível ${achievement.tier + 1}: a partir de ${formatCount(achievement.thresholds[achievement.tier])}`;
+  }
+  if (achievement.nextThreshold) return `Próximo: ${formatCount(achievement.nextThreshold)}`;
+  if (achievement.catalogStatus === "discovered") return "Critério não publicado";
+  if (achievement.badgeStatus === "unavailable") return "Aguardando fonte";
+  return achievement.unlocked ? "Concluída" : "Sem marco";
+}
+
+/** Whole percent towards the next level, rounded down: 100 would mean reached. */
+export function milestonePercent(achievement: ActionableAchievement) {
+  return Math.floor((achievement.current / achievement.nextThreshold) * 100);
 }
 
 export function buildAchievementProgress(
@@ -230,12 +270,18 @@ export function buildAchievementProgress(
       : null;
     const tier = visible?.tier ?? 0;
     const unlocked = Boolean(visible);
+    const trailsCount = badgeTrailsCount({
+      unlocked,
+      tier,
+      current,
+      thresholds: definition.thresholds,
+    });
     const badgeStatus = visible
       ? "visible"
       : achievementScanAvailable
         ? "not-visible"
         : "unavailable";
-    const nextThreshold = definition.earningStatus === "historical"
+    const nextThreshold = definition.earningStatus === "historical" || trailsCount
       ? null
       : unlocked
         ? definition.thresholds[tier] ?? null
@@ -289,12 +335,14 @@ export function buildAchievementProgress(
             ? unlocked
               ? "desbloqueio visível; contador privado"
               : "progresso não público"
+            : trailsCount && current !== null
+              ? `${formatCount(current)} medidos; selo ainda no nível ${tier}`
             : nextThreshold && current !== null
-              ? `${currentIsMinimum ? "pelo menos " : ""}${current} de ${nextThreshold}`
+              ? `${currentIsMinimum ? "pelo menos " : ""}${formatCount(current)} de ${formatCount(nextThreshold)}`
               : unlocked
                 ? "marco concluído"
                 : measuredCurrent !== undefined && current !== null && current > 0
-                  ? `${current} medidos; selo não confirmado`
+                  ? `${formatCount(current)} medidos; selo não confirmado`
                   : "sem marco público";
 
     return {
@@ -323,16 +371,18 @@ export function isActionableAchievement(
   return (
     achievement.current !== null &&
     achievement.nextThreshold !== null &&
+    achievement.current < achievement.nextThreshold &&
     (achievement.measurementKind === "measured" || achievement.measurementKind === "confirmed-minimum")
   );
 }
 
-export function selectNextMission(achievements: AchievementProgress[]): ActionableAchievement | null {
-  return [...achievements]
+/** The smallest distance to a next level, among measured counts and confirmed minimums. */
+export function selectClosestMilestone(
+  achievements: AchievementProgress[],
+): ActionableAchievement | null {
+  return achievements
     .filter(isActionableAchievement)
-    .sort((left, right) => {
-      const leftRemaining = Math.max(0, left.nextThreshold - left.current);
-      const rightRemaining = Math.max(0, right.nextThreshold - right.current);
-      return leftRemaining - rightRemaining;
-    })[0] ?? null;
+    .sort((left, right) => (
+      (left.nextThreshold - left.current) - (right.nextThreshold - right.current)
+    ))[0] ?? null;
 }

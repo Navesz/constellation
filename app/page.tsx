@@ -41,7 +41,12 @@ import {
   ACHIEVEMENT_CATALOG_REVIEWED_AT,
   GITHUB_ACHIEVEMENTS_REFERENCE_URL,
   achievementCriteriaLabel,
-  selectNextMission,
+  achievementMilestoneLabel,
+  badgeTrailsCount,
+  formatCount,
+  isActionableAchievement,
+  milestonePercent,
+  selectClosestMilestone,
   type AchievementProgress,
   type AuditResponse,
 } from "@/lib/achievements";
@@ -120,13 +125,13 @@ function compactNumber(value: number) {
 }
 
 function signedNumber(value: number) {
-  if (value > 0) return `+${value}`;
-  if (value < 0) return `−${Math.abs(value)}`;
+  if (value > 0) return `+${formatCount(value)}`;
+  if (value < 0) return `−${formatCount(Math.abs(value))}`;
   return "0";
 }
 
-function timelineMetric(value: number | null) {
-  return value === null ? "—" : value.toLocaleString("pt-BR");
+function exactNumber(value: number | null) {
+  return value === null ? "—" : formatCount(value);
 }
 
 function timelineChangeSummary(changes: AuditChanges | null) {
@@ -195,12 +200,12 @@ function RecentOrbits({
                   observado em <time dateTime={profile.lastObservedAt}>{observedDate.format(new Date(profile.lastObservedAt))}</time>
                 </span>
                 <span className="recent-orbit-signals" aria-label={`Últimos sinais de ${profile.login}`}>
-                  <span><strong>{timelineMetric(profile.followers)}</strong> seguidores</span>
-                  <span><strong>{timelineMetric(profile.following)}</strong> seguindo</span>
-                  <span><strong>{timelineMetric(profile.visibleAchievementCount)}</strong> selos</span>
-                  <span><strong>{timelineMetric(profile.mergedPullRequests)}</strong> PRs</span>
-                  <span><strong>{timelineMetric(profile.topRepositoryStars)}</strong> estrelas</span>
-                  <span><strong>{timelineMetric(profile.publicRepositories)}</strong> repos</span>
+                  <span><strong>{exactNumber(profile.followers)}</strong> seguidores</span>
+                  <span><strong>{exactNumber(profile.following)}</strong> seguindo</span>
+                  <span><strong>{exactNumber(profile.visibleAchievementCount)}</strong> selos</span>
+                  <span><strong>{exactNumber(profile.mergedPullRequests)}</strong> PRs</span>
+                  <span><strong>{exactNumber(profile.topRepositoryStars)}</strong> estrelas</span>
+                  <span><strong>{exactNumber(profile.publicRepositories)}</strong> repos</span>
                 </span>
               </a>
             </li>
@@ -313,7 +318,19 @@ function ProgressBar({ achievement }: { achievement: AchievementProgress }) {
     );
   }
 
-  if (achievement.nextThreshold === null) {
+  if (badgeTrailsCount(achievement)) {
+    return (
+      <div
+        className="progress"
+        role="img"
+        aria-label={`Contagem medida já passou do nível ${achievement.tier + 1}; o selo mostra o nível ${achievement.tier}`}
+      >
+        <span style={{ width: "100%" }} />
+      </div>
+    );
+  }
+
+  if (!isActionableAchievement(achievement)) {
     return (
       <div
         className="progress"
@@ -329,10 +346,7 @@ function ProgressBar({ achievement }: { achievement: AchievementProgress }) {
     );
   }
 
-  const percent = Math.min(
-    100,
-    Math.round((achievement.current / achievement.nextThreshold) * 100),
-  );
+  const percent = milestonePercent(achievement);
 
   return (
     <div
@@ -370,17 +384,6 @@ function AchievementCard({
         : achievement.unlocked
           ? `Desbloqueada · nível ${achievement.tier}`
           : "Não visível no perfil";
-  const milestoneLabel = achievement.earningStatus === "historical"
-    ? "Evento encerrado"
-    : achievement.nextThreshold
-    ? `Próximo: ${achievement.nextThreshold}`
-    : achievement.catalogStatus === "discovered"
-      ? "Critério não publicado"
-      : achievement.badgeStatus === "unavailable"
-        ? "Aguardando fonte"
-        : achievement.unlocked
-          ? "Concluída"
-          : "Sem marco";
 
   return (
     <article
@@ -429,7 +432,7 @@ function AchievementCard({
       <ProgressBar achievement={achievement} />
       <div className="achievement-footer">
         <span>{achievement.progressLabel}</span>
-        <span>{milestoneLabel}</span>
+        <span>{achievementMilestoneLabel(achievement)}</span>
       </div>
     </article>
   );
@@ -616,12 +619,12 @@ function ProgressHistory({
                       </time>
                       {index === 0 ? <small>mais recente</small> : null}
                     </th>
-                    <td>{timelineMetric(entry.snapshot.followers)}</td>
-                    <td>{timelineMetric(entry.snapshot.following)}</td>
-                    <td>{timelineMetric(entry.snapshot.visibleAchievementCount)}</td>
-                    <td>{timelineMetric(entry.snapshot.mergedPullRequests)}</td>
-                    <td>{timelineMetric(entry.snapshot.topRepositoryStars)}</td>
-                    <td>{timelineMetric(entry.snapshot.publicRepositories)}</td>
+                    <td>{exactNumber(entry.snapshot.followers)}</td>
+                    <td>{exactNumber(entry.snapshot.following)}</td>
+                    <td>{exactNumber(entry.snapshot.visibleAchievementCount)}</td>
+                    <td>{exactNumber(entry.snapshot.mergedPullRequests)}</td>
+                    <td>{exactNumber(entry.snapshot.topRepositoryStars)}</td>
+                    <td>{exactNumber(entry.snapshot.publicRepositories)}</td>
                     <td className="timeline-change">{timelineChangeSummary(entry.changes)}</td>
                   </tr>
                 ))}
@@ -816,8 +819,8 @@ function ProfileComparisonPanel({
             {comparison.metrics.map((metric) => (
               <tr key={metric.id}>
                 <th scope="row">{metric.label}</th>
-                <td>{metric.primary ?? "—"}</td>
-                <td>{metric.secondary ?? "—"}</td>
+                <td>{exactNumber(metric.primary)}</td>
+                <td>{exactNumber(metric.secondary)}</td>
                 <td className={metric.difference !== null && metric.difference < 0 ? "is-negative" : ""}>
                   {metric.difference === null ? "—" : signedNumber(metric.difference)}
                 </td>
@@ -1065,8 +1068,8 @@ function Observatory() {
     return () => controller.abort();
   }, [comparisonLogin, comparisonRefreshToken]);
 
-  const nextMission = useMemo(
-    () => audit ? selectNextMission(audit.achievements) : null,
+  const closestMilestone = useMemo(
+    () => audit ? selectClosestMilestone(audit.achievements) : null,
     [audit],
   );
   const filteredAchievements = useMemo(
@@ -1769,27 +1772,31 @@ function Observatory() {
             <article>
               <span className="metric-index">01</span>
               <strong className={audit.visibleAchievementCount === null ? "metric-unavailable" : undefined}>
-                {audit.visibleAchievementCount ?? "—"}
+                {exactNumber(audit.visibleAchievementCount)}
               </strong>
               <p>conquistas visíveis</p>
             </article>
             <article>
               <span className="metric-index">02</span>
               <strong className={audit.metrics.mergedPullRequests === null ? "metric-unavailable" : undefined}>
-                {audit.metrics.mergedPullRequests ?? "—"}
+                {exactNumber(audit.metrics.mergedPullRequests)}
               </strong>
               <p>pull requests públicos mesclados</p>
             </article>
             <article>
               <span className="metric-index">03</span>
               <strong className={audit.sources.repositories === "unavailable" ? "metric-unavailable" : undefined}>
-                {audit.sources.repositories === "unavailable" ? "—" : audit.metrics.topRepository?.stars ?? 0}
+                {exactNumber(
+                  audit.sources.repositories === "unavailable"
+                    ? null
+                    : audit.metrics.topRepository?.stars ?? 0,
+                )}
               </strong>
               <p>estrelas no melhor projeto</p>
             </article>
             <article>
               <span className="metric-index">04</span>
-              <strong>{audit.profile.publicRepos}</strong>
+              <strong>{exactNumber(audit.profile.publicRepos)}</strong>
               <p>projetos públicos</p>
             </article>
           </section>
@@ -1845,23 +1852,26 @@ function Observatory() {
             />
           ) : null}
 
-          {nextMission ? (
-            <section className="mission">
-              <div>
-                <p className="kicker"><span /> próxima missão</p>
-                <h2>{nextMission.name}</h2>
-                <p>{nextMission.nextAction}</p>
-                <span className="mission-confidence">{nextMission.confidenceLabel}</span>
-              </div>
-              <div className="mission-number" aria-label={nextMission.progressLabel}>
-                <strong>
-                  {nextMission.current}
-                  {nextMission.currentIsMinimum ? <small>+</small> : null}
-                </strong>
-                <span>/ {nextMission.nextThreshold}</span>
-              </div>
-            </section>
-          ) : null}
+          <section className="repo-signal">
+            <div>
+              <p className="eyebrow">sinal mais forte</p>
+              <h2>
+                {audit.sources.repositories === "unavailable"
+                  ? "Projetos temporariamente indisponíveis"
+                  : audit.metrics.topRepository?.name ?? "Nenhum repositório autoral encontrado"}
+              </h2>
+              <p>
+                {audit.sources.repositories === "unavailable"
+                  ? "A auditoria preservou o restante do perfil e tentará essa fonte numa próxima leitura."
+                  : audit.metrics.topRepository?.description || "O projeto público com maior alcance do perfil."}
+              </p>
+            </div>
+            {audit.metrics.topRepository ? (
+              <a href={audit.metrics.topRepository.url} target="_blank" rel="noreferrer">
+                {exactNumber(audit.metrics.topRepository.stars)} ★ · abrir repositório <span aria-hidden="true">↗</span>
+              </a>
+            ) : null}
+          </section>
 
           <section className="section-heading">
             <div>
@@ -1926,26 +1936,24 @@ function Observatory() {
             </section>
           )}
 
-          <section className="repo-signal">
-            <div>
-              <p className="eyebrow">sinal mais forte</p>
-              <h2>
-                {audit.sources.repositories === "unavailable"
-                  ? "Projetos temporariamente indisponíveis"
-                  : audit.metrics.topRepository?.name ?? "Nenhum repositório autoral encontrado"}
-              </h2>
-              <p>
-                {audit.sources.repositories === "unavailable"
-                  ? "A auditoria preservou o restante do perfil e tentará essa fonte numa próxima leitura."
-                  : audit.metrics.topRepository?.description || "O projeto público com maior alcance do perfil."}
-              </p>
-            </div>
-            {audit.metrics.topRepository ? (
-              <a href={audit.metrics.topRepository.url} target="_blank" rel="noreferrer">
-                {audit.metrics.topRepository.stars} ★ · abrir repositório <span aria-hidden="true">↗</span>
-              </a>
-            ) : null}
-          </section>
+          {closestMilestone ? (
+            <section className="milestone" aria-labelledby="milestone-title">
+              <div>
+                <p className="eyebrow">marco mais próximo</p>
+                <h2 id="milestone-title">{closestMilestone.name}</h2>
+                <p>{closestMilestone.nextAction}</p>
+              </div>
+              <div className="milestone-reading">
+                <p className="milestone-count">
+                  {closestMilestone.currentIsMinimum ? <span>pelo menos</span> : null}
+                  <strong>{exactNumber(closestMilestone.current)}</strong>
+                  <span>de {exactNumber(closestMilestone.nextThreshold)}</span>
+                </p>
+                <ProgressBar achievement={closestMilestone} />
+                <p className="milestone-confidence">{closestMilestone.confidenceLabel}</p>
+              </div>
+            </section>
+          ) : null}
 
           <EvidenceLedger audit={audit} comparison={comparisonAudit} />
 

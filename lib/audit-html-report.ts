@@ -2,7 +2,7 @@ import {
   ACHIEVEMENT_CATALOG_REVIEWED_AT,
   GITHUB_ACHIEVEMENTS_REFERENCE_URL,
   achievementCriteriaLabel,
-  selectNextMission,
+  selectClosestMilestone,
   type AchievementProgress,
   type AuditResponse,
 } from "./achievements.ts";
@@ -124,7 +124,7 @@ export function auditHtmlReportFilename(login: string, comparisonLogin?: string 
 
 export function buildAuditHtml({ audit, comparison, shareUrl }: AuditReportOptions) {
   const { profile, sources, metrics } = audit;
-  const mission = selectNextMission(audit.achievements);
+  const milestone = selectClosestMilestone(audit.achievements);
   const visibleAchievements = sources.achievements === "available"
     ? audit.visibleAchievementCount
     : null;
@@ -158,15 +158,15 @@ export function buildAuditHtml({ audit, comparison, shareUrl }: AuditReportOptio
         ${metrics.topRepository.description ? `<p>${escapeHtml(metrics.topRepository.description)}</p>` : ""}
       </section>`
     : "";
-  const missionSection = mission
+  const milestoneSection = milestone
     ? `
-        <article class="mission">
-          <h3>${escapeHtml(mission.name)}</h3>
-          <p><strong>${escapeHtml(mission.progressLabel)}</strong></p>
-          <p>Próximo marco: ${escapeHtml(formatNumber(mission.nextThreshold))}. ${escapeHtml(mission.nextAction)}</p>
-          <small>Confiança da leitura: ${escapeHtml(mission.confidenceLabel)}.</small>
+        <article class="milestone">
+          <h3>${escapeHtml(milestone.name)}</h3>
+          <p><strong>${escapeHtml(milestone.progressLabel)}</strong></p>
+          <p>Próximo marco: ${escapeHtml(formatNumber(milestone.nextThreshold))}. ${escapeHtml(milestone.nextAction)}</p>
+          <small>Confiança da leitura: ${escapeHtml(milestone.confidenceLabel)}.</small>
         </article>`
-    : "<p>Não há uma missão comparável baseada em sinais públicos disponíveis nesta leitura.</p>";
+    : "<p>Nenhum próximo marco pôde ser calculado com os dados públicos desta leitura.</p>";
   let comparisonSection = "";
 
   if (comparison) {
@@ -228,7 +228,7 @@ export function buildAuditHtml({ audit, comparison, shareUrl }: AuditReportOptio
     .metric span { display: block; min-height: 44px; color: var(--muted); }
     .metric strong { display: block; font-size: 1.8rem; }
     .achievements { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-    .achievement, .mission { break-inside: avoid; padding: 20px; border: 1px solid var(--line); background: var(--card); }
+    .achievement, .milestone { break-inside: avoid; padding: 20px; border: 1px solid var(--line); background: var(--card); }
     .achievement-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
     .achievement-heading span { color: var(--muted); font-size: .78rem; }
     dl { margin-bottom: 0; }
@@ -275,8 +275,8 @@ export function buildAuditHtml({ audit, comparison, shareUrl }: AuditReportOptio
       <div class="achievements">${achievements}</div>
     </section>
     <section>
-      <h2>Próxima missão</h2>
-      ${missionSection}
+      <h2>Marco mais próximo</h2>
+      ${milestoneSection}
     </section>
     ${comparisonSection}
     ${warningsSection}

@@ -2,7 +2,7 @@ import {
   ACHIEVEMENT_CATALOG_REVIEWED_AT,
   GITHUB_ACHIEVEMENTS_REFERENCE_URL,
   achievementCriteriaLabel,
-  selectNextMission,
+  selectClosestMilestone,
   type AchievementProgress,
   type AuditResponse,
 } from "./achievements.ts";
@@ -88,7 +88,7 @@ export function auditReportFilename(login: string, comparisonLogin?: string | nu
 
 export function buildAuditMarkdown({ audit, comparison, shareUrl }: AuditReportOptions) {
   const { profile, sources, metrics } = audit;
-  const mission = selectNextMission(audit.achievements);
+  const milestone = selectClosestMilestone(audit.achievements);
   const visibleAchievements = sources.achievements === "available"
     ? audit.visibleAchievementCount
     : null;
@@ -152,17 +152,17 @@ export function buildAuditMarkdown({ audit, comparison, shareUrl }: AuditReportO
     lines.push("Nenhuma conquista estava visível no perfil nesta leitura.");
   }
 
-  lines.push("", "## Próxima missão", "");
-  if (mission) {
+  lines.push("", "## Marco mais próximo", "");
+  if (milestone) {
     lines.push(
-      `**${escapeMarkdown(mission.name)}** — ${escapeMarkdown(mission.progressLabel)}`,
+      `**${escapeMarkdown(milestone.name)}** — ${escapeMarkdown(milestone.progressLabel)}`,
       "",
-      `Próximo marco: ${numberFormatter.format(mission.nextThreshold)}. ${escapeMarkdown(mission.nextAction)}`,
+      `Próximo marco: ${numberFormatter.format(milestone.nextThreshold)}. ${escapeMarkdown(milestone.nextAction)}`,
       "",
-      `_Confiança da leitura: ${escapeMarkdown(mission.confidenceLabel)}._`,
+      `_Confiança da leitura: ${escapeMarkdown(milestone.confidenceLabel)}._`,
     );
   } else {
-    lines.push("Não há uma missão comparável baseada em sinais públicos disponíveis nesta leitura.");
+    lines.push("Nenhum próximo marco pôde ser calculado com os dados públicos desta leitura.");
   }
 
   if (comparison) {

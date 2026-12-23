@@ -81,7 +81,9 @@ test("builds a self-contained, printable HTML report", () => {
   assert.match(html, /Pull Shark/);
   assert.match(html, /critério catalogado; recurso do GitHub em prévia pública/);
   assert.match(html, /Catálogo revisto em 2026-07-31/);
+  assert.match(html, /<h2>Marco mais próximo<\/h2>/);
   assert.match(html, /Próximo marco: 16/);
+  assert.doesNotMatch(html, /missão/i);
   assert.match(html, /Fontes e método/);
   assert.match(html, /@media print/);
   assert.match(html, /histórico local do navegador não está incluído/);

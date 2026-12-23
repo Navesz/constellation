@@ -13,7 +13,7 @@ combina dados da API pública com as conquistas visíveis no perfil para mostrar
 - seguidores, perfis seguidos e repositórios públicos;
 - pull requests públicos mesclados;
 - repositório autoral com mais estrelas em todo o perfil, mesmo quando existem mais de 100 projetos;
-- uma próxima ação legítima, sem incentivar spam.
+- o marco mais próximo, calculado só com valores medidos ou mínimos confirmados pelo selo.
 
 O mapa pode ser filtrado por conquistas visíveis, sinais com próximo marco
 mensurável ou estados sem contador público. Os filtros se sobrepõem de propósito
@@ -136,8 +136,11 @@ explícito, sem refletir hosts encaminhados desconhecidos.
 
 Como o GitHub permite ocultar todas as conquistas ou somente um selo, a ausência
 de um badge público nunca é tratada como contador zero. Nesses casos, cartões e
-comparações mostram progresso não público, e a próxima missão considera apenas
+comparações mostram progresso não público, e o marco mais próximo considera apenas
 sinais medidos ou mínimos efetivamente confirmados.
+O selo do GitHub também pode ficar atrás da contagem. Quando o valor medido já
+alcançou o nível seguinte, a leitura diz quantos foram medidos e em que nível o
+selo está; ela não vira uma fração impossível nem é sugerida como próximo marco.
 O leitor aceita links de selo mesmo quando o GitHub muda a ordem dos parâmetros,
 mas valida origem, perfil, aba e identificador antes de registrar a conquista;
 links parecidos fora do perfil auditado são ignorados.

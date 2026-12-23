@@ -25,27 +25,17 @@ obrigatória: um alerta publicado hoje não deve travar uma mudança que não te
 relação com ele. Quando esse job ficar vermelho, corrija a dependência em um
 pull request separado; não ignore nem baixe o nível do alerta.
 
-## Coautoria legítima (Pair Extraordinaire)
+## Coautoria
 
-A conquista **Pair Extraordinaire** conta commits com coautoria em pull requests **mesclados**
-em repositórios **públicos**. Terminal, interface web e agentes contam igual — o que importa é o
-PR mergeado na branch padrão.
-
-Use o trailer no fim da mensagem de commit:
+Registre coautoria somente quando a pessoa contribuiu de verdade: programação em
+par, revisão substancial ou sugestão aceita. Use o trailer no fim da mensagem de
+commit, com o e-mail `users.noreply.github.com` do perfil dela:
 
 ```text
 Co-authored-by: Nome do Parceiro <id+usuario@users.noreply.github.com>
 ```
 
-Regras:
-
-- Registre coautoria só quando a pessoa **contribuiu de verdade** (pair programming, revisão
-  substancial, sugestão aceita via GitHub).
-- O e-mail deve corresponder à conta GitHub do coautor (use o `users.noreply.github.com` do perfil).
-- Repositórios **privados** normalmente **não** contam nas conquistas, mesmo com muitos merges.
-
-Este guia foi revisado com [@ElssoM](https://github.com/ElssoM) para deixar o fluxo claro para
-quem colabora em projetos de estudo e portfólio.
+O guia que deu origem a esta regra foi revisado com [@ElssoM](https://github.com/ElssoM).
 
 ## Integridade dos dados
 

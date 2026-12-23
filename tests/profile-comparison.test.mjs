@@ -146,6 +146,17 @@ test("does not format a private achievement counter as zero progress", () => {
   assert.equal(comparisonAchievementLabel(quickdraw.primary), "Progresso não público");
 });
 
+test("writes a measured count the way the rest of the page does", () => {
+  assert.equal(
+    comparisonAchievementLabel({
+      ...achievement("starstruck", false, { measurementKind: "measured" }),
+      current: 2700,
+      nextThreshold: 4096,
+    }),
+    "2.700 de 4.096",
+  );
+});
+
 test("does not present a historical achievement as future progress", () => {
   const comparison = compareProfiles(
     audit({

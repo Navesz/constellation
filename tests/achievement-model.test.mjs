@@ -5,8 +5,13 @@ import {
   GITHUB_ACHIEVEMENTS_REFERENCE_URL,
   GITHUB_COMMUNITY_ACHIEVEMENT_NOTICE_URL,
   achievementCriteriaLabel,
+  achievementDefinitions,
+  achievementMilestoneLabel,
+  badgeTrailsCount,
   buildAchievementProgress,
-  selectNextMission,
+  isActionableAchievement,
+  milestonePercent,
+  selectClosestMilestone,
 } from "../lib/achievements.ts";
 import {
   githubAchievementDetailUrl,
@@ -118,7 +123,7 @@ test("keeps public repository stars as a measured signal", () => {
   assert.equal(starstruck.progressLabel, "7 de 16");
 });
 
-test("keeps private badge progress unknown and out of the next mission", () => {
+test("keeps private badge progress unknown and out of the closest milestone", () => {
   const progress = buildAchievementProgress([], {
     mergedPullRequests: 3,
     topRepositoryStars: 0,
@@ -130,15 +135,15 @@ test("keeps private badge progress unknown and out of the next mission", () => {
   assert.equal(quickdraw.measurementKind, "not-public");
   assert.equal(quickdraw.progressLabel, "progresso não público");
 
-  const mission = selectNextMission(progress);
-  assert.equal(mission?.slug, "pull-shark");
-  assert.equal(mission?.current, 3);
-  assert.equal(mission?.nextThreshold, 16);
+  const milestone = selectClosestMilestone(progress);
+  assert.equal(milestone?.slug, "pull-shark");
+  assert.equal(milestone?.current, 3);
+  assert.equal(milestone?.nextThreshold, 16);
 });
 
-test("returns no mission when every available counter is private", () => {
+test("returns no milestone when every available counter is private", () => {
   const progress = buildAchievementProgress([], {});
-  assert.equal(selectNextMission(progress), null);
+  assert.equal(selectClosestMilestone(progress), null);
 });
 
 test("marks badge-only progress as unknown when the achievement scan is unavailable", () => {
@@ -195,7 +200,7 @@ test("models official historical achievements without making them actionable", (
   assert.equal(mars.confidenceLabel, "reconhecimento histórico confirmado pelo selo");
   assert.equal(arctic.earningStatus, "historical");
   assert.match(arctic.documentationUrl, /^https:\/\/archiveprogram\.github\.com\//);
-  assert.equal(selectNextMission(progress), null);
+  assert.equal(selectClosestMilestone(progress), null);
   assert.equal(achievementCriteriaLabel(mars), "evento histórico com contexto oficial");
 });
 
@@ -234,4 +239,100 @@ test("publishes review provenance and an anti-spam guardrail for Galaxy Brain", 
     achievementCriteriaLabel(pullShark),
     "critério catalogado; recurso do GitHub em prévia pública",
   );
+});
+
+test("never presents a count past the next level as progress towards it", () => {
+  const progress = buildAchievementProgress(
+    [{ name: "Pull Shark", slug: "pull-shark", tier: 1 }],
+    { mergedPullRequests: 40 },
+  );
+  const pullShark = progress.find((item) => item.slug === "pull-shark");
+
+  assert.equal(pullShark.current, 40);
+  assert.equal(pullShark.measurementKind, "measured");
+  assert.equal(pullShark.nextThreshold, null);
+  assert.equal(pullShark.progressLabel, "40 medidos; selo ainda no nível 1");
+  assert.equal(achievementMilestoneLabel(pullShark), "Nível 2: a partir de 16");
+  assert.equal(isActionableAchievement(pullShark), false);
+  assert.equal(selectClosestMilestone(progress), null);
+});
+
+test("treats a count exactly at the next level as a badge that has not caught up", () => {
+  const [pullShark] = buildAchievementProgress(
+    [{ name: "Pull Shark", slug: "pull-shark", tier: 1 }],
+    { mergedPullRequests: 16 },
+  ).filter((item) => item.slug === "pull-shark");
+
+  assert.equal(pullShark.nextThreshold, null);
+  assert.equal(pullShark.progressLabel, "16 medidos; selo ainda no nível 1");
+});
+
+test("ignores impossible progress carried by a reading made before this rule", () => {
+  const [pullShark] = buildAchievementProgress(
+    [{ name: "Pull Shark", slug: "pull-shark", tier: 1 }],
+    { mergedPullRequests: 40 },
+  ).filter((item) => item.slug === "pull-shark");
+  const olderReading = { ...pullShark, nextThreshold: 16, progressLabel: "40 de 16" };
+
+  assert.equal(isActionableAchievement(olderReading), false);
+  assert.equal(selectClosestMilestone([olderReading]), null);
+  assert.equal(achievementMilestoneLabel(olderReading), "Nível 2: a partir de 16");
+});
+
+test("keeps every progress reading below its next level, for every tier and count", () => {
+  let readings = 0;
+  let trailing = 0;
+
+  for (const definition of achievementDefinitions) {
+    const counts = new Set([0, 1, 100_000]);
+    for (const threshold of definition.thresholds) {
+      for (const offset of [-1, 0, 1]) counts.add(threshold + offset);
+    }
+
+    for (let tier = 0; tier <= definition.thresholds.length + 1; tier += 1) {
+      for (const count of definition.metric ? counts : [undefined]) {
+        for (const achievementScanAvailable of tier === 0 ? [true, false] : [true]) {
+          const progress = buildAchievementProgress(
+            tier === 0 ? [] : [{ name: definition.name, slug: definition.slug, tier }],
+            count === undefined ? {} : { [definition.metric]: count },
+            { achievementScanAvailable },
+          );
+          const item = progress.find((candidate) => candidate.slug === definition.slug);
+          const context = `${definition.slug}, tier ${tier}, count ${count}`;
+
+          const fraction = item.progressLabel.match(/([\d.]+) de ([\d.]+)$/);
+          if (fraction) {
+            const [reached, wanted] = fraction.slice(1).map((value) => Number(value.replaceAll(".", "")));
+            assert.ok(reached < wanted, `${context}: ${item.progressLabel}`);
+          }
+          if (item.current !== null && item.nextThreshold !== null) {
+            assert.ok(item.current < item.nextThreshold, `${context}: ${item.current}/${item.nextThreshold}`);
+          }
+          if (isActionableAchievement(item)) {
+            const percent = milestonePercent(item);
+            assert.ok(percent >= 0 && percent < 100, `${context}: ${percent}%`);
+            readings += 1;
+          }
+          if (badgeTrailsCount(item)) {
+            assert.match(item.progressLabel, /^[\d.]+ medidos; selo ainda no nível \d+$/);
+            assert.equal(isActionableAchievement(item), false, context);
+            trailing += 1;
+          }
+        }
+      }
+    }
+  }
+
+  assert.ok(readings > 0);
+  assert.ok(trailing > 0);
+});
+
+test("rounds milestone progress down so that only a reached level reads as complete", () => {
+  const [pullShark] = buildAchievementProgress(
+    [{ name: "Pull Shark", slug: "pull-shark", tier: 3 }],
+    { mergedPullRequests: 1023 },
+  ).filter((item) => item.slug === "pull-shark");
+
+  assert.equal(pullShark.progressLabel, "1.023 de 1.024");
+  assert.equal(milestonePercent(pullShark), 99);
 });
