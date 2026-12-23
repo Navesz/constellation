@@ -19,6 +19,12 @@ repositório original, ajuste o comentário de versão e deixe o próprio workfl
 validar a mudança em um pull request. O token do CI permanece com acesso somente
 de leitura ao conteúdo do repositório.
 
+A auditoria das dependências de produção roda em um job próprio, em cada pull
+request, em cada push na `main` e toda segunda-feira. Ela não é uma verificação
+obrigatória: um alerta publicado hoje não deve travar uma mudança que não tem
+relação com ele. Quando esse job ficar vermelho, corrija a dependência em um
+pull request separado; não ignore nem baixe o nível do alerta.
+
 ## Coautoria legítima (Pair Extraordinaire)
 
 A conquista **Pair Extraordinaire** conta commits com coautoria em pull requests **mesclados**
