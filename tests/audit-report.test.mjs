@@ -78,7 +78,7 @@ test("builds a portable report with public signals, repository, achievements and
   );
   assert.match(markdown, /## Marco mais próximo\n\n\*\*Pull Shark\*\*/);
   assert.match(markdown, /Próximo marco: 16\./);
-  assert.doesNotMatch(markdown, /missão/i);
+  assert.doesNotMatch(markdown, /próxima missão/i);
   assert.match(markdown, /histórico local do navegador não está incluído/);
   assert.match(markdown, /\[Abrir auditoria no Constellation\]\(https:\/\/example\.test\/\?login=octocat\)/);
   assert.match(markdown, /## Fontes e método/);

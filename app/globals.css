@@ -553,7 +553,7 @@ footer {
 
 .profile-share-status {
   grid-column: 1 / -1;
-  margin: -14px 0 0;
+  margin: -26px 0 0;
   padding-bottom: 16px;
   color: var(--muted);
   font-size: 0.82rem;
