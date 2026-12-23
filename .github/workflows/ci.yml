@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: constellation-${{ github.workflow }}-${{ github.ref }}
+  group: constellation-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
