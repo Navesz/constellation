@@ -17,7 +17,7 @@ Every public repository of a GitHub account, drawn as a star: placed by when it 
 
 ## How to read the chart
 
-What was pushed today burns at the center. What has gone quiet drifts to the rim.
+At the center is what was pushed today; near the rim, what has gone quiet.
 
 | On the chart | What it says |
 | --- | --- |
