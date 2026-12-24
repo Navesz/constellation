@@ -489,13 +489,12 @@ export function layoutSky(data: SkyData, options: SkyLayoutOptions): SkyLayout {
   const labels: SkyLabel[] = [];
   const wanted = Math.min(options.names ?? 12, count);
   // Only the brighter stars may be named: a faint one with room around it is not a landmark.
-  const candidates = bright.slice(0, wanted * 3);
   const few = Math.min(4, wanted);
-  // A chart is never left without names: where the usual lettering finds no place, smaller letters
-  // further away do.
+  // A crowded chart keeps a few names: where the usual lettering finds no place, smaller letters
+  // further away may, also for stars that come a little later in the list.
   for (const { star, tight } of [
-    ...candidates.map((star) => ({ star, tight: false })),
-    ...candidates.map((star) => ({ star, tight: true })),
+    ...bright.slice(0, wanted * 3).map((star) => ({ star, tight: false })),
+    ...bright.slice(0, wanted * 6).map((star) => ({ star, tight: true })),
   ]) {
     if (labels.length >= (tight ? few : wanted)) continue;
     if (tight && labels.some((label) => label.star === star)) continue;
