@@ -1,0 +1,746 @@
+[
+ {
+  "schemaVersion": 2,
+  "profile": {
+   "login": "polar-lights",
+   "name": "Aurora Polaris",
+   "bio": "Small tools for long nights.",
+   "avatarUrl": "https://avatars.githubusercontent.com/u/583231",
+   "htmlUrl": "https://github.com/polar-lights",
+   "followers": 18400,
+   "following": 9,
+   "publicRepos": 31
+  },
+  "metrics": {
+   "mergedPullRequests": 40,
+   "topRepository": {
+    "name": "night-sky",
+    "description": "Star charts | for the terminal",
+    "stars": 2700,
+    "forks": 3100,
+    "url": "https://github.com/polar-lights/night-sky"
+   }
+  },
+  "sources": {
+   "achievements": "available",
+   "mergedPullRequests": "available",
+   "repositories": "available"
+  },
+  "sourceDiagnostics": {
+   "achievements": null,
+   "mergedPullRequests": null,
+   "repositories": null
+  },
+  "visibleAchievementCount": 5,
+  "achievements": [
+   {
+    "name": "Quickdraw",
+    "slug": "quickdraw",
+    "description": "Encerrar uma issue ou um pull request em até cinco minutos.",
+    "nextAction": "Faça uma triagem real e encerre uma issue resolvida logo após a abertura.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": true,
+    "tier": 1,
+    "current": 1,
+    "nextThreshold": null,
+    "progressLabel": "marco concluído",
+    "badgeStatus": "visible",
+    "measurementKind": "confirmed-minimum",
+    "currentIsMinimum": true,
+    "confidenceLabel": "mínimo confirmado pelo selo"
+   },
+   {
+    "name": "Pull Shark",
+    "slug": "pull-shark",
+    "description": "Abrir pull requests que sejam posteriormente mesclados.",
+    "nextAction": "Entregue uma melhoria pequena, testada e revisável por pull request.",
+    "thresholds": [
+     2,
+     16,
+     128,
+     1024
+    ],
+    "metric": "mergedPullRequests",
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": true,
+    "tier": 1,
+    "current": 40,
+    "nextThreshold": null,
+    "progressLabel": "40 medidos; selo ainda no nível 1",
+    "badgeStatus": "visible",
+    "measurementKind": "measured",
+    "currentIsMinimum": false,
+    "confidenceLabel": "medido com dados públicos"
+   },
+   {
+    "name": "Pair Extraordinaire",
+    "slug": "pair-extraordinaire",
+    "description": "Participar como coautor de commits em pull requests mesclados.",
+    "nextAction": "Em um PR mesclado, inclua no commit: Co-authored-by: Parceiro <id+login@users.noreply.github.com> — só com contribuição real.",
+    "thresholds": [
+     1,
+     10,
+     24,
+     48
+    ],
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": 1,
+    "progressLabel": "progresso não público",
+    "badgeStatus": "not-visible",
+    "measurementKind": "not-public",
+    "currentIsMinimum": false,
+    "confidenceLabel": "contador não é público"
+   },
+   {
+    "name": "Galaxy Brain",
+    "slug": "galaxy-brain",
+    "description": "Ter respostas aceitas em perguntas do GitHub Discussions.",
+    "nextAction": "Responda perguntas reais em Discussions de projetos onde você conhece o contexto; a Community oficial não concede mais conquistas para conter spam.",
+    "thresholds": [
+     2,
+     8,
+     16,
+     32
+    ],
+    "earningStatus": "active",
+    "documentationUrl": "https://github.com/orgs/community/discussions/18796",
+    "catalogStatus": "modeled",
+    "unlocked": true,
+    "tier": 1,
+    "current": 2,
+    "nextThreshold": 8,
+    "progressLabel": "pelo menos 2 de 8",
+    "badgeStatus": "visible",
+    "measurementKind": "confirmed-minimum",
+    "currentIsMinimum": true,
+    "confidenceLabel": "mínimo confirmado pelo selo"
+   },
+   {
+    "name": "Starstruck",
+    "slug": "starstruck",
+    "description": "Criar um repositório que receba estrelas de outros usuários.",
+    "nextAction": "Resolva um problema concreto, documente bem e compartilhe o projeto com a comunidade certa.",
+    "thresholds": [
+     16,
+     128,
+     512,
+     4096
+    ],
+    "metric": "topRepositoryStars",
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": 2700,
+    "nextThreshold": 4096,
+    "progressLabel": "2.700 de 4.096",
+    "badgeStatus": "not-visible",
+    "measurementKind": "measured",
+    "currentIsMinimum": false,
+    "confidenceLabel": "medido com dados públicos"
+   },
+   {
+    "name": "YOLO",
+    "slug": "yolo",
+    "description": "Mesclar um pull request sem revisão de código.",
+    "nextAction": "Use apenas em uma mudança segura e bem testada de um projeto sob seu controle.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": 1,
+    "progressLabel": "progresso não público",
+    "badgeStatus": "not-visible",
+    "measurementKind": "not-public",
+    "currentIsMinimum": false,
+    "confidenceLabel": "contador não é público"
+   },
+   {
+    "name": "Public Sponsor",
+    "slug": "public-sponsor",
+    "description": "Patrocinar publicamente um mantenedor pelo GitHub Sponsors.",
+    "nextAction": "Escolha conscientemente um projeto que você usa e confirme o pagamento no GitHub.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": 1,
+    "progressLabel": "progresso não público",
+    "badgeStatus": "not-visible",
+    "measurementKind": "not-public",
+    "currentIsMinimum": false,
+    "confidenceLabel": "contador não é público"
+   },
+   {
+    "name": "Mars 2020 Contributor",
+    "slug": "mars-2020-contributor",
+    "description": "Reconhece contribuições incluídas nas versões de projetos open source usadas pelo helicóptero Ingenuity na missão Mars 2020.",
+    "nextAction": "Evento histórico encerrado: o selo reconhece contribuições feitas às versões qualificadas pela NASA e pelo JPL.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "historical",
+    "documentationUrl": "https://docs.github.com/en/account-and-profile/reference/profile-reference#list-of-qualifying-repositories-for-mars-2020-helicopter-contributor-achievement",
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "evento histórico encerrado",
+    "badgeStatus": "not-visible",
+    "measurementKind": "not-public",
+    "currentIsMinimum": false,
+    "confidenceLabel": "evento encerrado; selo não visível"
+   },
+   {
+    "name": "Arctic Code Vault Contributor",
+    "slug": "arctic-code-vault-contributor",
+    "description": "Reconhece contribuições preservadas no snapshot de 2 de fevereiro de 2020 do GitHub Archive Program.",
+    "nextAction": "Evento histórico encerrado: o snapshot do Arctic Code Vault não recebe novas contribuições.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "historical",
+    "documentationUrl": "https://archiveprogram.github.com/arctic-vault/",
+    "catalogStatus": "modeled",
+    "unlocked": true,
+    "tier": 1,
+    "current": 1,
+    "nextThreshold": null,
+    "progressLabel": "reconhecimento histórico confirmado",
+    "badgeStatus": "visible",
+    "measurementKind": "confirmed-minimum",
+    "currentIsMinimum": true,
+    "confidenceLabel": "reconhecimento histórico confirmado pelo selo"
+   },
+   {
+    "name": "Heart On Your Sleeve",
+    "slug": "heart-on-your-sleeve",
+    "description": "Conquista exibida publicamente no perfil, ainda sem critérios estáveis catalogados pelo Constellation.",
+    "nextAction": "Abra o selo no GitHub para consultar os eventos públicos associados.",
+    "thresholds": [],
+    "earningStatus": "unknown",
+    "documentationUrl": null,
+    "catalogStatus": "discovered",
+    "unlocked": true,
+    "tier": 2,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "selo público detectado",
+    "badgeStatus": "visible",
+    "measurementKind": "not-public",
+    "currentIsMinimum": false,
+    "confidenceLabel": "selo público detectado; critérios não catalogados"
+   }
+  ],
+  "warnings": [],
+  "generatedAt": "2026-12-24T03:04:05.000Z"
+ },
+ {
+  "schemaVersion": 2,
+  "profile": {
+   "login": "lost-signal",
+   "name": "Lost Signal",
+   "bio": "Two of three sources fail.",
+   "avatarUrl": "https://avatars.githubusercontent.com/u/583231",
+   "htmlUrl": "https://github.com/lost-signal",
+   "followers": 13,
+   "following": 10,
+   "publicRepos": 2
+  },
+  "metrics": {
+   "mergedPullRequests": null,
+   "topRepository": null
+  },
+  "sources": {
+   "achievements": "unavailable",
+   "mergedPullRequests": "unavailable",
+   "repositories": "unavailable"
+  },
+  "sourceDiagnostics": {
+   "achievements": {
+    "reason": "timeout",
+    "message": "tempo limite de 8 segundos excedido"
+   },
+   "mergedPullRequests": {
+    "reason": "rate-limit",
+    "message": "limite temporário de consultas do GitHub",
+    "retryAt": "2040-01-01T00:00:00.000Z"
+   },
+   "repositories": {
+    "reason": "upstream-error",
+    "message": "GitHub respondeu com erro"
+   }
+  },
+  "visibleAchievementCount": null,
+  "achievements": [
+   {
+    "name": "Quickdraw",
+    "slug": "quickdraw",
+    "description": "Encerrar uma issue ou um pull request em até cinco minutos.",
+    "nextAction": "Faça uma triagem real e encerre uma issue resolvida logo após a abertura.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "estado temporariamente indisponível",
+    "badgeStatus": "unavailable",
+    "measurementKind": "unavailable",
+    "currentIsMinimum": false,
+    "confidenceLabel": "fonte temporariamente indisponível"
+   },
+   {
+    "name": "Pull Shark",
+    "slug": "pull-shark",
+    "description": "Abrir pull requests que sejam posteriormente mesclados.",
+    "nextAction": "Entregue uma melhoria pequena, testada e revisável por pull request.",
+    "thresholds": [
+     2,
+     16,
+     128,
+     1024
+    ],
+    "metric": "mergedPullRequests",
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "estado temporariamente indisponível",
+    "badgeStatus": "unavailable",
+    "measurementKind": "unavailable",
+    "currentIsMinimum": false,
+    "confidenceLabel": "fonte temporariamente indisponível"
+   },
+   {
+    "name": "Pair Extraordinaire",
+    "slug": "pair-extraordinaire",
+    "description": "Participar como coautor de commits em pull requests mesclados.",
+    "nextAction": "Em um PR mesclado, inclua no commit: Co-authored-by: Parceiro <id+login@users.noreply.github.com> — só com contribuição real.",
+    "thresholds": [
+     1,
+     10,
+     24,
+     48
+    ],
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "estado temporariamente indisponível",
+    "badgeStatus": "unavailable",
+    "measurementKind": "unavailable",
+    "currentIsMinimum": false,
+    "confidenceLabel": "fonte temporariamente indisponível"
+   },
+   {
+    "name": "Galaxy Brain",
+    "slug": "galaxy-brain",
+    "description": "Ter respostas aceitas em perguntas do GitHub Discussions.",
+    "nextAction": "Responda perguntas reais em Discussions de projetos onde você conhece o contexto; a Community oficial não concede mais conquistas para conter spam.",
+    "thresholds": [
+     2,
+     8,
+     16,
+     32
+    ],
+    "earningStatus": "active",
+    "documentationUrl": "https://github.com/orgs/community/discussions/18796",
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "estado temporariamente indisponível",
+    "badgeStatus": "unavailable",
+    "measurementKind": "unavailable",
+    "currentIsMinimum": false,
+    "confidenceLabel": "fonte temporariamente indisponível"
+   },
+   {
+    "name": "Starstruck",
+    "slug": "starstruck",
+    "description": "Criar um repositório que receba estrelas de outros usuários.",
+    "nextAction": "Resolva um problema concreto, documente bem e compartilhe o projeto com a comunidade certa.",
+    "thresholds": [
+     16,
+     128,
+     512,
+     4096
+    ],
+    "metric": "topRepositoryStars",
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "estado temporariamente indisponível",
+    "badgeStatus": "unavailable",
+    "measurementKind": "unavailable",
+    "currentIsMinimum": false,
+    "confidenceLabel": "fonte temporariamente indisponível"
+   },
+   {
+    "name": "YOLO",
+    "slug": "yolo",
+    "description": "Mesclar um pull request sem revisão de código.",
+    "nextAction": "Use apenas em uma mudança segura e bem testada de um projeto sob seu controle.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "estado temporariamente indisponível",
+    "badgeStatus": "unavailable",
+    "measurementKind": "unavailable",
+    "currentIsMinimum": false,
+    "confidenceLabel": "fonte temporariamente indisponível"
+   },
+   {
+    "name": "Public Sponsor",
+    "slug": "public-sponsor",
+    "description": "Patrocinar publicamente um mantenedor pelo GitHub Sponsors.",
+    "nextAction": "Escolha conscientemente um projeto que você usa e confirme o pagamento no GitHub.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "estado temporariamente indisponível",
+    "badgeStatus": "unavailable",
+    "measurementKind": "unavailable",
+    "currentIsMinimum": false,
+    "confidenceLabel": "fonte temporariamente indisponível"
+   },
+   {
+    "name": "Mars 2020 Contributor",
+    "slug": "mars-2020-contributor",
+    "description": "Reconhece contribuições incluídas nas versões de projetos open source usadas pelo helicóptero Ingenuity na missão Mars 2020.",
+    "nextAction": "Evento histórico encerrado: o selo reconhece contribuições feitas às versões qualificadas pela NASA e pelo JPL.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "historical",
+    "documentationUrl": "https://docs.github.com/en/account-and-profile/reference/profile-reference#list-of-qualifying-repositories-for-mars-2020-helicopter-contributor-achievement",
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "estado temporariamente indisponível",
+    "badgeStatus": "unavailable",
+    "measurementKind": "unavailable",
+    "currentIsMinimum": false,
+    "confidenceLabel": "fonte temporariamente indisponível"
+   },
+   {
+    "name": "Arctic Code Vault Contributor",
+    "slug": "arctic-code-vault-contributor",
+    "description": "Reconhece contribuições preservadas no snapshot de 2 de fevereiro de 2020 do GitHub Archive Program.",
+    "nextAction": "Evento histórico encerrado: o snapshot do Arctic Code Vault não recebe novas contribuições.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "historical",
+    "documentationUrl": "https://archiveprogram.github.com/arctic-vault/",
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "estado temporariamente indisponível",
+    "badgeStatus": "unavailable",
+    "measurementKind": "unavailable",
+    "currentIsMinimum": false,
+    "confidenceLabel": "fonte temporariamente indisponível"
+   }
+  ],
+  "warnings": [
+   "Os repositórios não responderam; estrelas e projeto principal ficaram indisponíveis. Motivo: GitHub respondeu com erro.",
+   "A busca de pull requests não respondeu; esse contador ficou indisponível. Motivo: limite temporário de consultas do GitHub. Tente novamente após 2040-01-01 00:00:00 UTC.",
+   "Os selos públicos não responderam; o estado das conquistas pode estar incompleto. Motivo: tempo limite de 8 segundos excedido."
+  ],
+  "generatedAt": "2026-12-24T03:04:05.000Z"
+ },
+ {
+  "schemaVersion": 2,
+  "profile": {
+   "login": "quiet-comet",
+   "name": null,
+   "bio": null,
+   "avatarUrl": "https://avatars.githubusercontent.com/u/583231",
+   "htmlUrl": "https://github.com/quiet-comet",
+   "followers": 1,
+   "following": 0,
+   "publicRepos": 0
+  },
+  "metrics": {
+   "mergedPullRequests": 5000,
+   "topRepository": null
+  },
+  "sources": {
+   "achievements": "available",
+   "mergedPullRequests": "available",
+   "repositories": "available"
+  },
+  "sourceDiagnostics": {
+   "achievements": null,
+   "mergedPullRequests": null,
+   "repositories": null
+  },
+  "visibleAchievementCount": 0,
+  "achievements": [
+   {
+    "name": "Quickdraw",
+    "slug": "quickdraw",
+    "description": "Encerrar uma issue ou um pull request em até cinco minutos.",
+    "nextAction": "Faça uma triagem real e encerre uma issue resolvida logo após a abertura.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": 1,
+    "progressLabel": "progresso não público",
+    "badgeStatus": "not-visible",
+    "measurementKind": "not-public",
+    "currentIsMinimum": false,
+    "confidenceLabel": "contador não é público"
+   },
+   {
+    "name": "Pull Shark",
+    "slug": "pull-shark",
+    "description": "Abrir pull requests que sejam posteriormente mesclados.",
+    "nextAction": "Entregue uma melhoria pequena, testada e revisável por pull request.",
+    "thresholds": [
+     2,
+     16,
+     128,
+     1024
+    ],
+    "metric": "mergedPullRequests",
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": 5000,
+    "nextThreshold": null,
+    "progressLabel": "5.000 medidos; selo não confirmado",
+    "badgeStatus": "not-visible",
+    "measurementKind": "measured",
+    "currentIsMinimum": false,
+    "confidenceLabel": "medido com dados públicos"
+   },
+   {
+    "name": "Pair Extraordinaire",
+    "slug": "pair-extraordinaire",
+    "description": "Participar como coautor de commits em pull requests mesclados.",
+    "nextAction": "Em um PR mesclado, inclua no commit: Co-authored-by: Parceiro <id+login@users.noreply.github.com> — só com contribuição real.",
+    "thresholds": [
+     1,
+     10,
+     24,
+     48
+    ],
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": 1,
+    "progressLabel": "progresso não público",
+    "badgeStatus": "not-visible",
+    "measurementKind": "not-public",
+    "currentIsMinimum": false,
+    "confidenceLabel": "contador não é público"
+   },
+   {
+    "name": "Galaxy Brain",
+    "slug": "galaxy-brain",
+    "description": "Ter respostas aceitas em perguntas do GitHub Discussions.",
+    "nextAction": "Responda perguntas reais em Discussions de projetos onde você conhece o contexto; a Community oficial não concede mais conquistas para conter spam.",
+    "thresholds": [
+     2,
+     8,
+     16,
+     32
+    ],
+    "earningStatus": "active",
+    "documentationUrl": "https://github.com/orgs/community/discussions/18796",
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": 2,
+    "progressLabel": "progresso não público",
+    "badgeStatus": "not-visible",
+    "measurementKind": "not-public",
+    "currentIsMinimum": false,
+    "confidenceLabel": "contador não é público"
+   },
+   {
+    "name": "Starstruck",
+    "slug": "starstruck",
+    "description": "Criar um repositório que receba estrelas de outros usuários.",
+    "nextAction": "Resolva um problema concreto, documente bem e compartilhe o projeto com a comunidade certa.",
+    "thresholds": [
+     16,
+     128,
+     512,
+     4096
+    ],
+    "metric": "topRepositoryStars",
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": 0,
+    "nextThreshold": 16,
+    "progressLabel": "0 de 16",
+    "badgeStatus": "not-visible",
+    "measurementKind": "measured",
+    "currentIsMinimum": false,
+    "confidenceLabel": "medido com dados públicos"
+   },
+   {
+    "name": "YOLO",
+    "slug": "yolo",
+    "description": "Mesclar um pull request sem revisão de código.",
+    "nextAction": "Use apenas em uma mudança segura e bem testada de um projeto sob seu controle.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": 1,
+    "progressLabel": "progresso não público",
+    "badgeStatus": "not-visible",
+    "measurementKind": "not-public",
+    "currentIsMinimum": false,
+    "confidenceLabel": "contador não é público"
+   },
+   {
+    "name": "Public Sponsor",
+    "slug": "public-sponsor",
+    "description": "Patrocinar publicamente um mantenedor pelo GitHub Sponsors.",
+    "nextAction": "Escolha conscientemente um projeto que você usa e confirme o pagamento no GitHub.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "active",
+    "documentationUrl": null,
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": 1,
+    "progressLabel": "progresso não público",
+    "badgeStatus": "not-visible",
+    "measurementKind": "not-public",
+    "currentIsMinimum": false,
+    "confidenceLabel": "contador não é público"
+   },
+   {
+    "name": "Mars 2020 Contributor",
+    "slug": "mars-2020-contributor",
+    "description": "Reconhece contribuições incluídas nas versões de projetos open source usadas pelo helicóptero Ingenuity na missão Mars 2020.",
+    "nextAction": "Evento histórico encerrado: o selo reconhece contribuições feitas às versões qualificadas pela NASA e pelo JPL.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "historical",
+    "documentationUrl": "https://docs.github.com/en/account-and-profile/reference/profile-reference#list-of-qualifying-repositories-for-mars-2020-helicopter-contributor-achievement",
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "evento histórico encerrado",
+    "badgeStatus": "not-visible",
+    "measurementKind": "not-public",
+    "currentIsMinimum": false,
+    "confidenceLabel": "evento encerrado; selo não visível"
+   },
+   {
+    "name": "Arctic Code Vault Contributor",
+    "slug": "arctic-code-vault-contributor",
+    "description": "Reconhece contribuições preservadas no snapshot de 2 de fevereiro de 2020 do GitHub Archive Program.",
+    "nextAction": "Evento histórico encerrado: o snapshot do Arctic Code Vault não recebe novas contribuições.",
+    "thresholds": [
+     1
+    ],
+    "earningStatus": "historical",
+    "documentationUrl": "https://archiveprogram.github.com/arctic-vault/",
+    "catalogStatus": "modeled",
+    "unlocked": false,
+    "tier": 0,
+    "current": null,
+    "nextThreshold": null,
+    "progressLabel": "evento histórico encerrado",
+    "badgeStatus": "not-visible",
+    "measurementKind": "not-public",
+    "currentIsMinimum": false,
+    "confidenceLabel": "evento encerrado; selo não visível"
+   }
+  ],
+  "warnings": [],
+  "generatedAt": "2026-12-24T03:04:05.000Z"
+ }
+]
