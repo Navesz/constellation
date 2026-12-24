@@ -145,6 +145,7 @@ footer {
 }
 
 .nav-link {
+  white-space: nowrap;
   font-family: var(--mono);
   font-size: 0.76rem;
   text-transform: uppercase;
@@ -1671,9 +1672,15 @@ footer {
     gap: 18px;
   }
 
-  /* The guide is for people who write code; on a phone its link is in the footer. */
-  .nav-link-guide {
+  /* On a phone the other page is one tap away in the footer. */
+  .nav-link-wide {
     display: none;
+  }
+
+  .site-nav {
+    flex-wrap: wrap;
+    align-content: center;
+    column-gap: 12px;
   }
 
   .docs-hero h1 {

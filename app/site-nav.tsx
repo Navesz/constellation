@@ -14,7 +14,7 @@ export function SiteNav() {
         <span translate="no">Constellation</span>
       </a>
       <div className="nav-actions">
-        <Link className="nav-link nav-link-guide" href="/docs">{site.guide}</Link>
+        <Link className="nav-link nav-link-wide" href="/docs">{site.guide}</Link>
         <a className="nav-link" href={REPOSITORY_URL} target="_blank" rel="noreferrer">
           {site.project} <span aria-hidden="true">↗</span>
         </a>

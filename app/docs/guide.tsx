@@ -73,7 +73,7 @@ export function Guide() {
           <span translate="no">Constellation</span>
         </Link>
         <div className="nav-actions">
-          <Link className="nav-link" href="/">{docs.open}</Link>
+          <Link className="nav-link nav-link-wide" href="/">{docs.open}</Link>
           <a className="nav-link" href={REPOSITORY_URL} target="_blank" rel="noreferrer">
             {docs.code} <span aria-hidden="true">↗</span>
           </a>

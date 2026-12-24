@@ -144,6 +144,11 @@ const openEverything = () => {
   for (const details of document.querySelectorAll("details")) details.open = true;
   document.querySelector(".sky-export-actions button:last-child")?.click();
 };
+/** The switch must be whole on the screen: the page hides whatever leaves its sides. */
+const switchInSight = () => {
+  const { left, right, top, bottom } = document.querySelector(".nav-actions a[hreflang]").getBoundingClientRect();
+  return left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight && right > left;
+};
 const measure = () => ({
   height: document.documentElement.scrollHeight,
   sideways: document.documentElement.scrollWidth - innerWidth,
@@ -157,6 +162,8 @@ async function speaks(page, locale) {
   assert.deepEqual(foreignTo(locale, text), [], `these sentences are not in ${locale}`);
   const { lang, main } = await page.run(measure);
   assert.deepEqual([lang, main], [locale, locale]);
+  await page.run(() => scrollTo({ top: 0, behavior: "instant" }));
+  assert.ok(await page.run(switchInSight), "the language switch must be whole on the first screen");
   return text;
 }
 
