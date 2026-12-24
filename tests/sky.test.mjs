@@ -11,14 +11,17 @@ import {
   layoutLanguages,
   layoutSky,
   magnitudeScale,
+  measureMono,
+  starReach,
   starSize,
 } from "../lib/sky-layout.ts";
+import { layoutForScreen, selectStar } from "../lib/sky-screen.ts";
 import { skyCount, skyDate, skyElapsed, skyMagnitude, skyWords } from "../lib/sky-text.ts";
 import { escapeXml, renderSky } from "../lib/sky.ts";
-import { READ_AT, featuredSkies, findAll, inventedSky, parseXml } from "./sky-fixtures.mjs";
+import { READ_AT, busySky, featuredSkies, findAll, inventedSky, parseXml } from "./sky-fixtures.mjs";
 
 const COUNTS = [0, 1, 3, 19, 57, 300];
-const skies = [...COUNTS.map((count) => inventedSky(count)), ...featuredSkies];
+const skies = [...COUNTS.map((count) => inventedSky(count)), busySky(), ...featuredSkies];
 const label = (sky) => `${sky.login} with ${sky.repositories.length}`;
 
 /** The shapes that are really drawn: the three files and the page of a phone. */
@@ -50,13 +53,15 @@ test("matches the stored drawing", () => {
   assert.equal(drawn, readFileSync(golden, "utf8").replaceAll("\r\n", "\n"));
 });
 
-test("stays well formed, self-contained and under 150 KB at every size", () => {
+test("stays well formed, self-contained and small at every size", () => {
   for (const sky of skies) {
     for (const size of Object.values(SKY_FORMATS)) {
       for (const theme of Object.keys(SKY_INKS)) {
         for (const locale of ["pt-BR", "en"]) {
           const svg = renderSky(sky, { ...size, theme, locale, motion: true });
-          assert.ok(Buffer.byteLength(svg) < 150_000, `${label(sky)}: ${Buffer.byteLength(svg)} bytes`);
+          // The rays of 300 well-known repositories take more room than discs.
+          const limit = sky.login === "busy" ? 180_000 : 150_000;
+          assert.ok(Buffer.byteLength(svg) < limit, `${label(sky)}: ${Buffer.byteLength(svg)} bytes`);
           assert.doesNotMatch(svg, /NaN|undefined|Infinity|\[object/, label(sky));
 
           const root = parseXml(svg.trimEnd());
@@ -72,6 +77,35 @@ test("stays well formed, self-contained and under 150 KB at every size", () => {
       }
     }
   }
+});
+
+test("stays under 230 KB with 300 of the longest names that GitHub allows", () => {
+  const sky = busySky();
+  sky.repositories.forEach((repository, index) => { repository.name = `${index}-`.padEnd(100, "n"); });
+  for (const size of Object.values(SKY_FORMATS)) {
+    const bytes = Buffer.byteLength(renderSky(sky, { ...size, locale: "en", motion: true }));
+    assert.ok(bytes < 230_000, `${bytes} bytes`);
+  }
+});
+
+test("spreads a crowded chart out until its stars can be told apart", () => {
+  for (const chart of CHARTS) {
+    const { stars, radius, labels, disc, glyph } = layout(busySky(), chart);
+    const covered = stars.reduce((sum, { size, repository }) => sum + 0.4 * starReach(size, repository.stars) ** 2, 0);
+    assert.ok(covered <= 0.0701 * radius ** 2, `${chart.name}: the stars cover ${covered / radius ** 2} of the field`);
+    assert.ok(disc < glyph);
+
+    const hidden = stars.filter((star) => stars.some((other) => other !== star
+      && Math.hypot(other.x - star.x, other.y - star.y) < Math.max(other.size, star.size)));
+    assert.ok(hidden.length < stars.length * 0.2, `${chart.name}: ${hidden.length} stars lie on another`);
+    assert.ok(labels.length >= 3, `${chart.name}: only ${labels.length} names`);
+    // What was pushed in the last hours stands around the centre, not on its mark.
+    assert.ok(Math.min(...stars.map(({ distance }) => distance)) > 13 * glyph);
+  }
+  // A chart with room keeps the plain scale and the full size of its stars.
+  const { disc, glyph, hole, radius } = layout(inventedSky(57), CHARTS[0]);
+  assert.equal(disc, glyph);
+  assert.equal(hole, radius * 0.075);
 });
 
 test("prints one linked star for every repository", () => {
@@ -213,7 +247,68 @@ test("shortens a year that has little room instead of leaving it out", () => {
     }),
   };
   const printed = findAll(parseXml(renderSky(sky).trimEnd()), ({ tag }) => tag === "textPath").map(({ text }) => text);
-  assert.deepEqual(printed, ["19", "2020"]);
+  // With an apostrophe: a bare 19 between two years would read as a count.
+  assert.deepEqual(printed, ["’19", "2020"]);
+});
+
+test("keeps the languages of the legend apart and never cuts a count", () => {
+  const legend = (languages, size) => {
+    const names = languages.flatMap(([name, count]) => Array.from({ length: count }, () => name));
+    const sky = inventedSky(names.length);
+    sky.repositories.forEach((repository, index) => { repository.language = names[index]; });
+    const texts = findAll(parseXml(renderSky(sky, { ...size, locale: "en" }).trimEnd()), ({ tag }) => tag === "text")
+      .map(({ text, attrs }) => ({ text, x: Number(attrs.x), y: Number(attrs.y), size: Number(attrs["font-size"]) }));
+    const items = texts.slice(texts.findIndex(({ text }) => text === "LANGUAGE") + 1).slice(0, languages.length);
+    const boxes = items.map(({ text, x, y, size: fontSize }) => ({
+      // From the dot of an item to the end of its count.
+      text, x: x - fontSize * 1.4, y: y - fontSize, width: fontSize * 1.4 + measureMono(text, fontSize), height: fontSize * 1.2,
+    }));
+    const reading = texts.find(({ text }) => text === "HOW TO READ IT");
+    return { boxes, items, edge: reading && reading.x > boxes[0].x ? reading.x : size.width - 25 };
+  };
+  const common = [["Jupyter Notebook", 169], ["Python", 73], ["CSS", 30], ["HTML", 13], ["Shell", 5]];
+  const longest = [["Mathematical Programming System", 120], ["Common Workflow Language", 100], ["Game Maker Language", 40],
+    ["Visual Basic .NET", 25], ["Protocol Buffer Text Format", 15]];
+  for (const size of Object.values(SKY_FORMATS)) {
+    for (const languages of [common, longest]) {
+      const { boxes, items, edge } = legend(languages, size);
+      boxes.forEach((first, index) => {
+        const where = `${size.width}: ${first.text}`;
+        for (const second of boxes.slice(index + 1)) assert.equal(boxesOverlap(first, second), false, `${where} over ${second.text}`);
+        assert.ok(first.x + first.width < edge, `${where} leaves its place`);
+        assert.ok(first.text.endsWith(` ${languages[index][1]}`), where);
+      });
+      if (languages === common) assert.deepEqual(items.map(({ text }) => text), common.map((entry) => entry.join(" ")));
+    }
+  }
+});
+
+test("reads any star of the page without writing its name over another word", () => {
+  let moved = 0;
+  for (const sky of [inventedSky(57), busySky(), ...featuredSkies]) {
+    // A phone, the column of a laptop and a wide screen.
+    for (const size of [344, 632, 960]) {
+      const chart = layoutForScreen(sky, size, "en");
+      for (const star of chart.stars) {
+        const { name, layout: left } = selectStar(chart, star);
+        if (!name) {
+          assert.ok(chart.labels.some((printed) => printed.star === star));
+          continue;
+        }
+        const where = `${label(sky)} at ${size}: ${name.text}`;
+        for (const word of [...left.labels, ...left.regionNames, ...left.rings.map((ring) => ring.label)]) {
+          assert.equal(boxesOverlap(name, word), false, `${where} covers ${word.text ?? "an age"}`);
+        }
+        assert.ok(name.x >= 0 && name.x + name.width <= size, `${where} leaves the chart`);
+        assert.ok(star.repository.name.startsWith(name.text.replace("…", "")));
+        // What is hidden comes back: the chart itself is not touched.
+        const hidden = chart.labels.length - left.labels.length;
+        assert.ok(hidden >= 0 && hidden <= 3, `${where} hides ${hidden} names`);
+        if (hidden) moved += 1;
+      }
+    }
+  }
+  assert.ok(moved > 0);
 });
 
 test("prints the months of a year that takes a third of the chart, and of no other", () => {

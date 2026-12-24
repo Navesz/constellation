@@ -46,7 +46,7 @@ type Sheet = {
   brand: { x: number; y: number };
   date: { x: number; y: number };
   magnitude: { x: number; y: number; width: number };
-  languages: { x: number; y: number; column: number };
+  languages: { x: number; y: number; width: number; column: number };
   /** Left out where the sheet is too narrow for whole sentences. */
   reading?: { x: number; y: number };
 };
@@ -72,7 +72,7 @@ function composeSheet(width: number, height: number): Sheet {
       brand: { x: side, y: 64 * k },
       date: { x: side + inner, y: 64 * k },
       magnitude: { x: side, y: 896 * k, width: inner },
-      languages: { x: side, y: 1058 * k, column: inner / 2 },
+      languages: { x: side, y: 1058 * k, width: inner, column: inner / 2 },
     };
   }
   if (width >= height * 1.2) {
@@ -92,7 +92,7 @@ function composeSheet(width: number, height: number): Sheet {
       brand: { x: left, y: 94 * k },
       date: { x: left + column, y: 94 * k },
       magnitude: { x: left, y: 372 * k, width: 440 * k },
-      languages: { x: left, y: 530 * k, column: 258 * k },
+      languages: { x: left, y: 530 * k, width: column, column: 258 * k },
       reading: { x: left, y: 690 * k },
     };
   }
@@ -111,7 +111,7 @@ function composeSheet(width: number, height: number): Sheet {
     brand: { x: side, y: 82 * k },
     date: { x: width - side, y: 82 * k },
     magnitude: { x: side, y: legend, width: 300 * k },
-    languages: { x: side + 366 * k, y: legend, column: 174 * k },
+    languages: { x: side + 366 * k, y: legend, width: 354 * k, column: 174 * k },
     reading: { x: side + 744 * k, y: legend },
   };
 }
@@ -162,6 +162,35 @@ function skyHand(layout: SkyLayout, ink: string) {
 /** Seconds until the hand reaches a star. */
 function passesAt(order: number, count: number) {
   return Math.round((TURN.before + (TURN.sweep * (order + 0.5)) / count) * 100) / 100;
+}
+
+/** Where the text of a legend item starts, after its dot, in sizes of its lettering. */
+const AFTER_DOT = 1.4;
+
+/**
+ * Where the second column of a list starts, and what is printed when a name is too long for
+ * its column. The count is never cut: it is the reading, and the name can be guessed.
+ */
+export function twoColumns(
+  items: readonly { name: string; count: string }[],
+  size: number,
+  { width, column }: { width: number; column: number },
+) {
+  const gap = size * 1.2;
+  const letter = measureMono("0", size);
+  const needed = ({ name, count }: { name: string; count: string }) =>
+    size * AFTER_DOT + letter * ([...name].length + 1 + count.length);
+  const widest = (side: number) => Math.max(0, ...items.filter((_, index) => index % 2 === side).map(needed));
+
+  const right = Math.min(widest(1), Math.max((width - gap) / 2, width - gap - widest(0)));
+  const second = Math.min(Math.max(column, widest(0) + gap), width - right);
+  const labels = items.map((item, index) => {
+    const room = index % 2 ? width - second : second - gap;
+    const spare = Math.floor((room - needed(item)) / letter + 1e-6);
+    const name = spare < 0 ? `${[...item.name].slice(0, spare - 1).join("")}…` : item.name;
+    return `${name} ${item.count}`;
+  });
+  return { second, labels };
 }
 
 /** The whole sheet as a tree: frame, title, chart and legend. */
@@ -247,7 +276,7 @@ export function skySheet(data: SkyData, options: SkyOptions = {}): SkyNode {
   const legend: SkyNode[] = [];
 
   const shown = magnitudeScale(data.repositories);
-  const sizes = shown.map((value) => starSize(value, layout.glyph, count));
+  const sizes = shown.map((value) => starSize(value, layout.disc, count));
   const slots = shown.map((value, index) => Math.max(
     starReach(sizes[index], value) * 2,
     measureMono(skyMagnitude(value), text.item),
@@ -265,24 +294,22 @@ export function skySheet(data: SkyData, options: SkyOptions = {}): SkyNode {
       ink.ink,
       false,
       ink.sheet,
-      layout.glyph,
+      layout.disc,
     ));
     legend.push(print(skyMagnitude(value), x, sheet.magnitude.y + 90 * k + text.item, text.item, { "text-anchor": "middle" }));
     cursor += slots[index] + gap;
   });
 
   legend.push(legendTitle(words.legendLanguages, sheet.languages.x, sheet.languages.y));
-  layout.languages.forEach((language, index) => {
-    const x = sheet.languages.x + (index % 2) * sheet.languages.column;
+  const listed = layout.languages.map(({ name, count: used, hue }) =>
+    ({ name: name ?? words.otherLanguages, count: amount(used), hue }));
+  const columns = twoColumns(listed, text.item, sheet.languages);
+  listed.forEach(({ hue }, index) => {
+    const x = sheet.languages.x + (index % 2 ? columns.second : 0);
     const y = sheet.languages.y + 9 * k + text.line * (1 + Math.floor(index / 2) * 1.17);
     const dot = text.item * 0.39;
-    legend.push(node("circle", { cx: fix(x + dot), cy: fix(y - dot * 0.9), r: fix(dot), fill: ink.hues[language.hue] }));
-    legend.push(print(
-      `${language.name ?? words.otherLanguages} ${amount(language.count)}`,
-      x + text.item * 1.4,
-      y,
-      text.item,
-    ));
+    legend.push(node("circle", { cx: fix(x + dot), cy: fix(y - dot * 0.9), r: fix(dot), fill: ink.hues[hue] }));
+    legend.push(print(columns.labels[index], x + text.item * AFTER_DOT, y, text.item));
   });
 
   const { reading } = sheet;

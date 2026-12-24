@@ -15,6 +15,7 @@ import type { SkyData } from "@/lib/sky-data";
 import { brightestFirst } from "@/lib/sky-data";
 import {
   SKY_INKS,
+  drawLettering,
   drawSky,
   repositoryUrl,
   starDelay,
@@ -22,8 +23,9 @@ import {
   type SkyNode,
   type SkyTheme,
 } from "@/lib/sky-draw";
-import { layoutSky, measureText, polar, starReach, type SkyLayout, type SkyStar } from "@/lib/sky-layout";
-import { skyWords, type SkyLocale } from "@/lib/sky-text";
+import { polar, type SkyStar } from "@/lib/sky-layout";
+import { layoutForScreen, selectStar, type SkySelection } from "@/lib/sky-screen";
+import type { SkyLocale } from "@/lib/sky-text";
 
 const DEFAULT_SIZE = 720;
 /** Longer than the last star needs, in sky.css and starDelay together. */
@@ -46,20 +48,6 @@ function element(node: SkyNode | string, key: number): ReactNode {
   );
 }
 
-/** Lettering has a floor in screen pixels, so the chart itself adapts instead of shrinking. */
-export function layoutForScreen(data: SkyData, size: number, locale: SkyLocale) {
-  const type = Math.max(1, 0.86 / ((size * 0.44) / 470));
-  const guess = (size * 0.44) / 470;
-  const band = Math.max(22, 40 * Math.sqrt(guess * guess * type));
-  return layoutSky(data, {
-    center: { x: size / 2, y: size / 2 },
-    radius: size / 2 - band - 4 * guess - 2,
-    type,
-    names: size < 480 ? 6 : size < 700 ? 10 : 16,
-    ringLabel: skyWords(locale).age,
-  });
-}
-
 function useWidth() {
   const ref = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(DEFAULT_SIZE);
@@ -80,40 +68,33 @@ function useWidth() {
 }
 
 /** Hairlines from the star to the two scales it is read on. */
-function Reticle({ layout, star, theme }: { layout: SkyLayout; star: SkyStar; theme: SkyTheme }) {
+function Reticle({ selection, theme }: { selection: SkySelection; theme: SkyTheme }) {
   const ink = SKY_INKS[theme];
-  const { center, rim, type, labels } = layout;
-  const reach = starReach(star.size, star.repository.stars);
-  const named = labels.some((label) => label.star.order === star.order);
-  // A printed name starts 5 units from its star, so the circle stays inside that gap.
-  const halo = named ? reach + 2.4 * layout.glyph : Math.max(9, reach + 5);
+  const { star, halo, name, layout: { center, rim } } = selection;
   const start = polar(center, star.angle, star.distance + halo);
   const end = polar(center, star.angle, rim);
-  const fontSize = Math.max(13, 16 * type);
-  const width = measureText(star.repository.name, fontSize, 500);
-  const before = star.x + halo + 6 + width > center.x + layout.radius;
 
   return (
     <g className="sky-reticle" aria-hidden="true">
       <circle cx={center.x} cy={center.y} r={star.distance} fill="none" stroke={ink.mark} strokeWidth={1} />
       <path d={`M${start.x} ${start.y}L${end.x} ${end.y}`} stroke={ink.mark} strokeWidth={1.2} />
       <circle cx={star.x} cy={star.y} r={halo} fill="none" stroke={ink.mark} strokeWidth={1.8} />
-      {named ? null : (
+      {name ? (
         <text
           className="sans"
-          x={before ? star.x - halo - 6 : star.x + halo + 6}
-          y={star.y + fontSize * 0.34}
-          fontSize={fontSize}
-          textAnchor={before ? "end" : "start"}
+          x={name.textX}
+          y={name.baseline}
+          fontSize={name.fontSize}
+          textAnchor={name.anchor}
           fill={ink.ink}
           stroke={ink.field}
           strokeWidth={5}
           strokeLinejoin="round"
           paintOrder="stroke"
         >
-          {star.repository.name}
+          {name.text}
         </text>
-      )}
+      ) : null}
     </g>
   );
 }
@@ -127,11 +108,11 @@ export type SkyChartProps = {
   active: string | null;
   onActive: (name: string | null) => void;
   /** Reports how large stars are drawn, so that a legend outside can match. */
-  onGlyph?: (glyph: number) => void;
+  onDisc?: (disc: number) => void;
   label: string;
 };
 
-export function SkyChart({ data, theme, locale, waiting = false, active, onActive, onGlyph, label }: SkyChartProps) {
+export function SkyChart({ data, theme, locale, waiting = false, active, onActive, onDisc, label }: SkyChartProps) {
   const [ref, size] = useWidth();
   const id = useId();
   const reading = `${data.login} ${data.readAt}`;
@@ -142,15 +123,19 @@ export function SkyChart({ data, theme, locale, waiting = false, active, onActiv
     return () => window.clearTimeout(timer);
   }, [reading]);
   const layout = useMemo(() => layoutForScreen(data, size, locale), [data, size, locale]);
-  useEffect(() => onGlyph?.(layout.glyph), [layout.glyph, onGlyph]);
+  useEffect(() => onDisc?.(layout.disc), [layout.disc, onDisc]);
   const drawing = useMemo(() => drawSky(layout, theme, locale), [layout, theme, locale]);
   const back = useMemo(() => drawing.back.map(element), [drawing]);
-  const front = useMemo(() => drawing.front.map(element), [drawing]);
   const ranked = useMemo(
     () => [...layout.stars].sort((first, second) => brightestFirst(first.repository, second.repository)),
     [layout],
   );
   const current = layout.stars.find((star) => star.repository.name === active) ?? null;
+  const selection = useMemo(() => (current ? selectStar(layout, current) : null), [current, layout]);
+  const front = useMemo(
+    () => (selection ? drawLettering(selection.layout, theme, locale) : drawing.front).map(element),
+    [drawing, locale, selection, theme],
+  );
   const optionId = (star: SkyStar) => `${id}-star-${star.order}`;
 
   const stars = useMemo(() => drawing.stars.map(({ star, shapes }) => (
@@ -258,7 +243,7 @@ export function SkyChart({ data, theme, locale, waiting = false, active, onActiv
         <g aria-hidden="true">{back}</g>
         <g role="presentation" {...reactAttributes(drawing.outline)}>{stars}</g>
         <g aria-hidden="true">{front}</g>
-        {current ? <Reticle layout={layout} star={current} theme={theme} /> : null}
+        {selection ? <Reticle selection={selection} theme={theme} /> : null}
       </svg>
     </div>
   );

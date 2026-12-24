@@ -127,6 +127,7 @@ export type SkyDrawing = {
   back: SkyNode[];
   stars: { star: SkyStar; shapes: SkyNode[] }[];
   outline: ReturnType<typeof starOutline>;
+  /** The words over the stars: ages, languages and names. */
   front: SkyNode[];
 };
 
@@ -134,13 +135,11 @@ export type SkyDrawing = {
 export function drawSky(layout: SkyLayout, theme: SkyTheme, locale: SkyLocale): SkyDrawing {
   const ink = SKY_INKS[theme];
   const words = skyWords(locale);
-  const { center, radius, rim, scale, type, glyph } = layout;
+  const { center, radius, rim, scale, type, glyph, disc } = layout;
   const circle = (distance: number, attrs: SkyNode["attrs"]) =>
     node("circle", { cx: fix(center.x), cy: fix(center.y), r: fix(distance), fill: "none", ...attrs });
   const hair = Math.max(0.6, 0.8 * scale);
-  const smallText = ringTextSize(type);
   const back: SkyNode[] = [];
-  const front: SkyNode[] = [];
 
   // The field, then the part of it where a repository can be.
   back.push(circle(radius, { fill: ink.fieldEdge }));
@@ -191,7 +190,7 @@ export function drawSky(layout: SkyLayout, theme: SkyTheme, locale: SkyLocale): 
   const last = layout.years.at(-1);
   for (const angle of [...layout.years.map(({ from }) => from), ...(last ? [last.to] : [])]) {
     gates += `M${at(polar(center, angle, radius))}L${at(polar(center, angle, rim))}`;
-    spokes += `M${at(polar(center, angle, radius * 0.075))}L${at(polar(center, angle, radius))}`;
+    spokes += `M${at(polar(center, angle, layout.hole))}L${at(polar(center, angle, radius))}`;
   }
   if (spokes) back.push(node("path", { d: spokes, stroke: ink.ink, "stroke-opacity": 0.13, "stroke-width": fix(hair) }));
   if (gates) back.push(node("path", { d: gates, stroke: ink.ink, "stroke-width": fix(hair * 1.4) }));
@@ -240,8 +239,9 @@ export function drawSky(layout: SkyLayout, theme: SkyTheme, locale: SkyLocale): 
     const [first] = monthsOf(year);
     // Among its months a year is written where it begins, as on a ruler.
     if (first && rimLabel(label, first.from, first.to, rimText, ink.ink)) continue;
+    // With an apostrophe, or the number would read as a count.
     if (!rimLabel(label, year.from, year.to, rimText, ink.ink)) {
-      rimLabel(label.slice(2), year.from, year.to, rimText, ink.ink);
+      rimLabel(`’${label.slice(2)}`, year.from, year.to, rimText, ink.ink);
     }
   }
   let monthMarks = "";
@@ -301,10 +301,21 @@ export function drawSky(layout: SkyLayout, theme: SkyTheme, locale: SkyLocale): 
       ink.hues[star.hue],
       star.repository.archived,
       ink.field,
-      glyph,
+      disc,
     ),
   }));
 
+  return { back, stars, outline: starOutline(ink.field, disc), front: drawLettering(layout, theme, locale) };
+}
+
+/** The words over the stars. The page draws them again, without the ones that a selected name covers. */
+export function drawLettering(layout: SkyLayout, theme: SkyTheme, locale: SkyLocale): SkyNode[] {
+  const ink = SKY_INKS[theme];
+  const words = skyWords(locale);
+  const { center, scale, type } = layout;
+  const hair = Math.max(0.6, 0.8 * scale);
+  const smallText = ringTextSize(type);
+  const front: SkyNode[] = [];
   const halo = {
     stroke: ink.field,
     "stroke-width": fix(3.4 * Math.max(type, 0.8)),
@@ -357,7 +368,7 @@ export function drawSky(layout: SkyLayout, theme: SkyTheme, locale: SkyLocale): 
       label.text,
     ));
   }
-  return { back, stars, outline: starOutline(ink.field, glyph), front };
+  return front;
 }
 
 /** Milliseconds a star waits: the oldest repository leaves first. */

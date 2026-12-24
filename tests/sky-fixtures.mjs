@@ -25,6 +25,22 @@ export function inventedSky(count, changes = {}) {
   return { login: "invented", repositories, total: count, readAt: READ_AT, ...changes };
 }
 
+/** A large organization: every repository well known, and nearly half of them pushed in the last day. */
+export function busySky(count = 300) {
+  const sky = inventedSky(count, { login: "busy", total: 8359 });
+  const end = Date.parse(READ_AT);
+  sky.repositories.forEach((repository, index) => {
+    const spread = ((index * 7919) % 997) / 997;
+    repository.stars = Math.floor(10 ** (3 + spread * 2.4));
+    repository.archived = index % 5 === 0;
+    if (index % 11 < 5) {
+      const age = Math.min(spread * spread * 1.5 * DAY, end - Date.parse(repository.createdAt));
+      repository.pushedAt = new Date(end - age).toISOString();
+    }
+  });
+  return sky;
+}
+
 export const featuredSkies = FEATURED_LOGINS.map((login) =>
   JSON.parse(readFileSync(new URL(`../public/featured/${login}.json`, import.meta.url), "utf8")).sky);
 

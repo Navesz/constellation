@@ -142,7 +142,7 @@ function ProfileReading({ data, headingRef }: {
   );
 }
 
-function Legend({ data, theme, glyph }: { data: SkyData; theme: SkyTheme; glyph: number }) {
+function Legend({ data, theme, disc }: { data: SkyData; theme: SkyTheme; disc: number }) {
   const { page, chart, amount } = useSkyWords();
   const ink = SKY_INKS[theme];
   const languages = useMemo(() => layoutLanguages(data.repositories), [data]);
@@ -152,8 +152,8 @@ function Legend({ data, theme, glyph }: { data: SkyData; theme: SkyTheme; glyph:
         <h3>{chart.legendStars}</h3>
         <ul className="sky-legend-stars">
           {magnitudeScale(data.repositories).map((stars) => {
-            const size = starSize(stars, glyph, data.repositories.length);
-            const [shape] = starGlyph({ x: 26, y: 26 }, size, stars, ink.ink, false, ink.sheet, glyph);
+            const size = starSize(stars, disc, data.repositories.length);
+            const [shape] = starGlyph({ x: 26, y: 26 }, size, stars, ink.ink, false, ink.sheet, disc);
             return (
               <li key={stars}>
                 <svg viewBox="0 0 52 52" width="52" height="52" aria-hidden="true">
@@ -415,7 +415,7 @@ export function SkySection({ login, request = null, pendingFocusRef, nav, search
   const active = choice.login === login ? choice.name : null;
   const onActive = useCallback((name: string | null) => setChoice({ login, name }), [login]);
   const repository = data?.repositories.find(({ name }) => name === active) ?? null;
-  const [glyph, setGlyph] = useState(0.8);
+  const [disc, setDisc] = useState(0.8);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const errorRef = useRef<HTMLDivElement | null>(null);
 
@@ -455,14 +455,14 @@ export function SkySection({ login, request = null, pendingFocusRef, nav, search
           locale={locale}
           active={active}
           onActive={onActive}
-          onGlyph={setGlyph}
+          onDisc={setDisc}
           label={`${chart.description(data.login, data.repositories.length, data.total)} ${page.howToMove}`}
         />
       ) : undefined}
     >
       {data?.repositories.length ? (
         <div className="sky-below">
-          <Legend data={data} theme={theme} glyph={glyph} />
+          <Legend data={data} theme={theme} disc={disc} />
           <ExportBar key={data.login} data={data} theme={theme} onTheme={setTheme} />
           <RepositoryTable key={`${data.login}-table`} data={data} />
         </div>

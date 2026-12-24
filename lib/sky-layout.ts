@@ -81,10 +81,14 @@ export type SkyLayout = {
   /** Radius of the chart field; the graduated rim starts here. */
   radius: number;
   rim: number;
-  /** Line weights follow the scale, lettering the type, and stars sit between the two. */
+  /** Where the centre ends and the ages begin. */
+  hole: number;
+  /** Line weights follow the scale, lettering the type, and marks sit between the two. */
   scale: number;
   type: number;
   glyph: number;
+  /** Scale of the stars: the one of the marks, or less where the stars would hide each other. */
+  disc: number;
   stars: SkyStar[];
   labels: SkyLabel[];
   figures: SkyFigure[];
@@ -131,7 +135,7 @@ export function measureMono(text: string, fontSize: number, tracking = 0) {
 }
 
 /** Cuts a name that would cross the chart; the whole name stays in the title of the star. */
-function shorten(text: string, fontSize: number, limit: number) {
+export function shorten(text: string, fontSize: number, limit: number) {
   if (measureText(text, fontSize, 500) <= limit) return text;
   let kept = text;
   while (kept.length > 1 && measureText(`${kept}…`, fontSize, 500) > limit) kept = kept.slice(0, -1);
@@ -217,8 +221,11 @@ function claim({ x, y, width, height, leader }: SkyBox & Pick<SkyLabel, "leader"
 
 type Spot = SkyBox & Pick<SkyLabel, "anchor" | "leader"> & { cost: number };
 
+/** How far out a name may stand; the long hairlines are for a chart with almost no free place. */
+const HAIRLINES = { usual: [16, 30, 46, 64, 84], long: [16, 30, 46, 64, 84, 110, 140, 175, 215] };
+
 /** Places for a name: beside its star first, then further out on a hairline. */
-function spotsAround(star: SkyStar, width: number, height: number, glyph: number): Spot[] {
+function spotsAround(star: SkyStar, width: number, height: number, glyph: number, hairlines: readonly number[]): Spot[] {
   const reach = starReach(star.size, star.repository.stars);
   const gap = reach + 5 * glyph;
   const slant = star.size * 0.74 + 4 * glyph;
@@ -236,7 +243,7 @@ function spotsAround(star: SkyStar, width: number, height: number, glyph: number
   ];
   const spots = beside.map(([x, y, anchor, cost]): Spot => ({ x, y, width, height, anchor, cost, leader: null }));
 
-  for (const length of [16, 30, 46, 64, 84]) {
+  for (const length of hairlines) {
     for (let step = 0; step < 16; step += 1) {
       const angle = (TURN * step) / 16;
       const side = Math.sin(angle);
@@ -335,22 +342,43 @@ export function starReach(size: number, stars: number) {
   return stars >= 1000 ? size * 1.62 : size;
 }
 
+/** The most of the field that the stars cover together. Past it they stop being points of light. */
+const CROWDED = 0.07;
+
+/** One size for all, so that a brighter star is still the larger one and the legend still holds. */
+function discScale(repositories: SkyRepository[], glyph: number, radius: number) {
+  const covered = repositories.reduce((sum, { stars }) => {
+    const reach = starReach(starSize(stars, glyph, repositories.length), stars);
+    // The sides of a star with rays are hollow: it covers less than half of its circle.
+    return sum + reach * reach * (stars >= 1000 ? 0.4 : 1);
+  }, 0) / (radius * radius);
+  return glyph * Math.min(1, Math.sqrt(CROWDED / Math.max(covered, 1e-9)));
+}
+
+/** So many repositories pushed in the last days find no room in the middle of a common chart. */
+const BUSY = { pushes: 60, days: 7 };
+
 export function layoutSky(data: SkyData, options: SkyLayoutOptions): SkyLayout {
   const { center, radius, ringLabel, nameSizes = [19, 15.5] } = options;
   const scale = radius / 470;
   const type = scale * (options.type ?? 1);
   const glyph = Math.sqrt(scale * type);
   const count = data.repositories.length;
+  const disc = discScale(data.repositories, glyph, radius);
   const languages = layoutLanguages(data.repositories);
   const hues = new Map(languages.map(({ name, hue }) => [name, hue]));
 
   const sinceCreation = (repository: SkyRepository) => days(repository.createdAt, data.readAt);
   const sincePush = (repository: SkyRepository) => days(repository.pushedAt, data.readAt);
   const oldestPush = Math.max(30, ...data.repositories.map(sincePush));
-  const hole = 0.075;
+  // The scale of ages is logarithmic and counts from a day. On a busy account it counts from an
+  // hour, around a wider centre, which spreads the last days out; the printed ages move along.
+  const busy = data.repositories.filter((repository) => sincePush(repository) < BUSY.days).length >= BUSY.pushes;
+  const perDay = busy ? 24 : 1;
+  const hole = busy ? 0.17 : 0.075;
   const edge = 0.965;
   const distance = (age: number) =>
-    radius * (hole + (edge - hole) * Math.min(1, Math.log1p(age) / Math.log1p(oldestPush)));
+    radius * (hole + (edge - hole) * Math.min(1, Math.log1p(age * perDay) / Math.log1p(oldestPush * perDay)));
 
   // The scale of ages is printed at the top. The turn stays open there, so that
   // its labels cover no star and the first and the last repository do not meet.
@@ -376,7 +404,7 @@ export function layoutSky(data: SkyData, options: SkyLayoutOptions): SkyLayout {
       order,
       angle,
       distance: away,
-      size: starSize(repository.stars, glyph, count),
+      size: starSize(repository.stars, disc, count),
       hue: hues.get(repository.language) ?? "plain",
     };
   });
@@ -434,7 +462,7 @@ export function layoutSky(data: SkyData, options: SkyLayoutOptions): SkyLayout {
   };
   const touchesStar = (box: SkyBox, gap: number) => stars.some((star) => clearOfStar(box, star) < gap);
 
-  const nowMark = 26 * glyph;
+  const nowMark = busy ? radius * hole * 1.4 : 26 * glyph;
   const reserved: SkyBox[] = [
     { x: center.x - nowMark / 2, y: center.y - nowMark / 2, width: nowMark, height: nowMark },
   ];
@@ -461,21 +489,29 @@ export function layoutSky(data: SkyData, options: SkyLayoutOptions): SkyLayout {
   const labels: SkyLabel[] = [];
   const wanted = Math.min(options.names ?? 12, count);
   // Only the brighter stars may be named: a faint one with room around it is not a landmark.
-  for (const star of bright.slice(0, wanted * 3)) {
-    if (labels.length >= wanted) break;
+  const candidates = bright.slice(0, wanted * 3);
+  const few = Math.min(4, wanted);
+  // A chart is never left without names: where the usual lettering finds no place, smaller letters
+  // further away do.
+  for (const { star, tight } of [
+    ...candidates.map((star) => ({ star, tight: false })),
+    ...candidates.map((star) => ({ star, tight: true })),
+  ]) {
+    if (labels.length >= (tight ? few : wanted)) continue;
+    if (tight && labels.some((label) => label.star === star)) continue;
     // Under a brighter star there is nothing to point at.
     if (stars.some((other) => other.repository.stars > star.repository.stars
       && Math.hypot(other.x - star.x, other.y - star.y) < other.size)) continue;
     // Large lettering is for bright stars, not for the first names of a faint sky.
     const large = labels.length < 3 && star.repository.stars >= 10;
-    const fontSize = Math.max(12, nameSizes[large ? 0 : 1] * type);
+    const fontSize = tight ? Math.max(12, 0.8 * nameSizes[1] * type) : Math.max(12, nameSizes[large ? 0 : 1] * type);
     const text = shorten(star.repository.name, fontSize, radius * 0.8);
     const width = measureText(text, fontSize, 500);
     const height = fontSize * 1.08;
 
     let chosen: Spot | null = null;
     let lowest = Infinity;
-    for (const spot of spotsAround(star, width, height, glyph)) {
+    for (const spot of spotsAround(star, width, height, glyph, tight ? HAIRLINES.long : HAIRLINES.usual)) {
       const { leader } = spot;
       if (spot.cost >= lowest || !insideField(spot, center, radius - 3 * scale)) continue;
       if (inOpening(spot) || reserved.some((other) => boxesOverlap(spot, other, 2 * scale))) continue;
@@ -505,7 +541,7 @@ export function layoutSky(data: SkyData, options: SkyLayoutOptions): SkyLayout {
         chosen = spot;
       }
     }
-    if (!chosen || lowest > 60) continue;
+    if (!chosen || lowest > (tight ? 180 : 60)) continue;
     const { x, y, anchor, leader } = chosen;
     labels.push({
       star,
@@ -567,9 +603,11 @@ export function layoutSky(data: SkyData, options: SkyLayoutOptions): SkyLayout {
     center,
     radius,
     rim: radius + Math.max(22, 40 * Math.sqrt(scale * type)),
+    hole: radius * hole,
     scale,
     type,
     glyph,
+    disc,
     stars,
     labels,
     figures,

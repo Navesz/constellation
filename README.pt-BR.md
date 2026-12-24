@@ -93,8 +93,9 @@ janela recebe uma chave curta compartilhável pelo cache, com uma margem de rel�
 limitada a cinco minutos; o servidor rejeita chaves expiradas, parâmetros extras
 e valores repetidos antes de consultar o GitHub. Enquanto a nova consulta
 acontece, o último resultado permanece visível; se o GitHub falhar, a interface
-preserva essa leitura e identifica a falha. A atualização da comparação segue o
-mesmo contrato.
+preserva essa leitura e identifica a falha. O mesmo vale quando só uma fonte falha:
+a leitura nova perderia um número que já estava na tela, então a anterior fica inteira.
+A atualização da comparação segue o mesmo contrato.
 
 O mesmo retrato pode ser baixado como um relatório Markdown portátil, incluindo
 fontes indisponíveis e a comparação carregada. O arquivo nunca inclui o
@@ -110,8 +111,10 @@ A auditoria atual também pode ser exportada como JSON estruturado. O envelope
 diagnósticos de cada fonte e a comparação carregada. Campos de privacidade no
 próprio arquivo registram que o histórico local não foi incluído. Essa exportação
 é separada do backup JSON da memória privada do navegador. Cada arquivo informa
-seu JSON Schema em `$schema`; o contrato atual fica em `GET /api/export/schema/2`,
-e o contrato legado da versão 1 permanece disponível em `GET /api/export/schema/1`.
+seu JSON Schema em `$schema`, num endereço que qualquer pessoa pode abrir, ao lado
+do site estático; arquivos antigos, que citam o endereço privado, continuam válidos.
+A API também serve o contrato atual em `GET /api/export/schema/2` e o contrato
+legado da versão 1 em `GET /api/export/schema/1`.
 O guia em `GET /docs` também oferece um verificador de arquivos que roda somente
 no navegador, aceita os dois formatos e rejeita backups ou envelopes com dados
 inesperados sem fazer upload nem consultar o GitHub.
@@ -243,7 +246,8 @@ logins, o painel calcula o delta como `segundo - principal` e omite qualquer
 diferença cuja fonte esteja indisponível. A comparação não cria pontuação geral
 nem declara um vencedor. O controle “Inverter perfis” troca a referência,
 recalcula o sentido dos deltas e atualiza a URL; as leituras já carregadas mudam
-de posição imediatamente enquanto a aplicação confirma novamente os dados públicos.
+de posição e o GitHub não é consultado de novo. Quando os selos de um dos perfis não
+foram lidos, o que os dois têm em comum fica como desconhecido, nunca como zero.
 Seguidores, perfis seguidos e repositórios públicos aparecem lado a lado como
 contagens neutras; nenhum deles é interpretado isoladamente como qualidade ou vitória.
 A comparação também pode ser baixada como CSV, com as seis métricas públicas,
@@ -273,7 +277,8 @@ Não é preciso instalar nada além do Node.js 22.13 ou mais novo.
 
 Para o README de um perfil, o comando abaixo salva quatro folhas em `sky/`, ao lado do
 arquivo indicado, e mostra as linhas para colar: clara e escura, larga para o computador e
-estreita para o celular. O README em si não é alterado.
+estreita para o celular. O README em si não é alterado. Na página, “Usar no README” entrega
+a mesma pasta em um arquivo .zip, com as mesmas linhas.
 
 ```bash
 npm run sky -- octocat --readme ../octocat/README.md --lang pt-BR
@@ -295,8 +300,10 @@ O primeiro comando exporta para `.pages/out` uma cópia que funciona sem servido
 `/constellation/`, ao lado da versão com API. Nela o navegador de quem visita consulta
 `api.github.com` diretamente, com a cota anônima da própria rede. O GitHub só mostra os
 selos na página do perfil, que um site estático não consegue ler: os perfis de exemplo
-usam a leitura gravada em `public/featured`, com a data, e qualquer outro perfil mostra
-os selos como indisponíveis. `npm run featured` refaz essas leituras. O segundo comando
+usam a leitura gravada em `public/featured`, com a data. Em qualquer outro perfil a página
+diz que os selos não são lidos ali e mostra só as conquistas cuja contagem foi medida.
+`npm run featured` refaz as leituras gravadas; uma página do GitHub que não seja a do
+perfil conta como falha, e a leitura anterior fica. O segundo comando
 recusa a cópia se houver um endereço quebrado ou algo da máquina que a gerou. O terceiro
 abre a cópia no Chrome instalado, sem janela e com respostas do GitHub já prontas, e confere
 os dois idiomas, o comprimento da página no celular, a ordem das seções, nomes muito longos

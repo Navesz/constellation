@@ -45,9 +45,11 @@ The hand passes the repositories in the order they were created. For people who 
 
 ## Put your sky in your README
 
-**From the page.** Open your chart and choose *Use in a README*. You get the wide drawing and the line to paste.
+You get what you see at the top of this page: a sheet for the light theme, one for the dark theme, and narrow ones that can be read on a phone.
 
-**From a terminal.** This gives what you see at the top of this page: a sheet for the light theme, one for the dark theme, and narrow ones that can be read on a phone. It needs Node.js 22.13 or later and no installation.
+**From the page.** Open your chart and choose *Use in a README*. It has a file to unpack next to your README, and the lines to paste.
+
+**From a terminal.** It needs Node.js 22.13 or later and no installation.
 
 ```bash
 git clone https://github.com/Navesz/constellation.git
@@ -106,6 +108,8 @@ It runs the code on the `main` branch of this repository, with permission to wri
 ## What is measured, and what is not
 
 - The chart is one reading of GitHub's public API, and every age on it counts from that moment.
+- Where 60 repositories or more were pushed in the last week, the scale of ages starts at an hour instead of a day, around a wider center. The printed ages move with it.
+- On a crowded chart all the stars shrink together, and so do the ones in its legend.
 - Forks and private repositories are left out. Above 300 repositories, the chart keeps the 300 with most stars and says so.
 - The last push is the date GitHub gives. It counts every branch, not only the main one.
 - Nothing on the chart says how good a repository is.
@@ -118,6 +122,7 @@ Below the chart, the page reads the rest of the profile: followers, merged pull 
 | minimum confirmed by the badge | The badge is visible, so the count is at least its threshold. |
 | counter is not public | GitHub shows no number, so the page shows none. |
 | source unavailable | The reading failed. It is never turned into a zero. |
+| not read on this site | The live page never asks for the badges of this account, for the reason below. |
 
 Two limits come from GitHub. It has no API for achievements, and a page on another site cannot read them from the profile, so the live page has the badges of the five example accounts only, from a stored reading with its date. It also answers only 60 requests an hour per network to people without a login.
 
