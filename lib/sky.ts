@@ -7,7 +7,6 @@ import {
   node,
   printable,
   repositoryUrl,
-  starDelay,
   starGlyph,
   starTitle,
   type SkyNode,
@@ -31,7 +30,7 @@ export type SkyOptions = {
   height?: number;
   theme?: SkyTheme;
   locale?: SkyLocale;
-  /** Stars leave the centre once, in creation order. Off for a still picture. */
+  /** A hand turns over the finished chart, again and again. Off for a still picture. */
   motion?: boolean;
 };
 
@@ -40,18 +39,41 @@ type Sheet = {
   margin: number;
   /** Lettering of the sheet: list items, notes and headings. */
   text: { item: number; note: number; heading: number; fact: number; brand: number; line: number };
-  chart: { center: SkyPoint; radius: number; type: number; names: number };
+  chart: { center: SkyPoint; radius: number; type: number; names: number; nameSizes?: readonly [number, number] };
   title: { x: number; y: number; size: number; width: number };
   facts: { x: number; y: number; anchor: "start" | "end" };
   brand: { x: number; y: number };
   date: { x: number; y: number };
   magnitude: { x: number; y: number; width: number };
   languages: { x: number; y: number; column: number };
-  reading: { x: number; y: number };
+  /** Left out where the sheet is too narrow for whole sentences. */
+  reading?: { x: number; y: number };
 };
 
-/** Two sheets: a poster, and a wide one lettered to be read inside a README. */
+/**
+ * Three sheets: a poster, a wide one for the README of a desktop, and a narrow one
+ * for a phone, where a README is about 324 px wide and half of every unit is lost.
+ */
 function composeSheet(width: number, height: number): Sheet {
+  if (width <= height * 0.7) {
+    const k = width / 648;
+    const margin = 9 * k;
+    const side = margin + 25 * k;
+    const radius = 256 * k;
+    const inner = width - side * 2;
+    return {
+      k,
+      margin,
+      text: { item: 22 * k, note: 22 * k, heading: 22 * k, fact: 24 * k, brand: 23.6 * k, line: 29 * k },
+      chart: { center: { x: width / 2, y: 546 * k }, radius, type: (1.76 * 470 * k) / radius, names: 9, nameSizes: [13.7, 12.5] },
+      title: { x: side - 4 * k, y: 150 * k, size: 90 * k, width: inner },
+      facts: { x: side, y: 196 * k, anchor: "start" },
+      brand: { x: side, y: 64 * k },
+      date: { x: side + inner, y: 64 * k },
+      magnitude: { x: side, y: 896 * k, width: inner },
+      languages: { x: side, y: 1058 * k, column: inner / 2 },
+    };
+  }
   if (width >= height * 1.2) {
     const k = Math.min(height / 900, width / 1600);
     const margin = 30 * k;
@@ -93,17 +115,52 @@ function composeSheet(width: number, height: number): Sheet {
   };
 }
 
+/** The fonts, inside the file, and the classes that use them. */
+export const SKY_LETTERING = `${SKY_FONT_FACES.map(({ family, weight, woff2 }) =>
+  `@font-face{font-family:"${family}";font-weight:${weight};src:url(data:font/woff2;base64,${woff2}) format("woff2")}`).join("")}`
+  + `text{font-weight:500}.sans{font-family:"Sky Sans",Geist,"Helvetica Neue",Arial,sans-serif}`
+  + `.mono{font-family:"Sky Mono","Geist Mono",Consolas,monospace}.bold{font-weight:800}`;
+
+/** One turn of the hand, in seconds: the finished chart first, the turn, and a pause. */
+const TURN = { before: 1.2, sweep: 14, cycle: 18 };
+
+/** Every star is in its place from the first frame on; the motion only passes over it. */
 function skyStyle(layout: SkyLayout, motion: boolean) {
-  const faces = SKY_FONT_FACES.map(({ family, weight, woff2 }) =>
-    `@font-face{font-family:"${family}";font-weight:${weight};src:url(data:font/woff2;base64,${woff2}) format("woff2")}`).join("");
-  const base = `${faces}text{font-weight:500}.sans{font-family:"Sky Sans",Geist,"Helvetica Neue",Arial,sans-serif}`
-    + `.mono{font-family:"Sky Mono","Geist Mono",Consolas,monospace}.bold{font-weight:800}`;
-  if (!motion) return base;
-  const origin = `${fix(layout.center.x)}px ${fix(layout.center.y)}px`;
-  return `${base}@media (prefers-reduced-motion:no-preference){`
-    + `.star{transform-origin:${origin};animation:out 1.1s cubic-bezier(.16,.8,.3,1) backwards}`
-    + `.figure,.region,.name{animation:show .7s ease-out 1.1s backwards}`
-    + `@keyframes out{from{transform:rotate(-70deg) scale(0);opacity:0}}@keyframes show{from{opacity:0}}}`;
+  if (!motion) return SKY_LETTERING;
+
+  const percent = (seconds: number) => `${fix((seconds / TURN.cycle) * 100)}%`;
+  const degrees = (angle: number) => `rotate(${fix((angle * 180) / Math.PI)}deg)`;
+  const [start, end] = [TURN.before, TURN.before + TURN.sweep];
+  const [first, last] = [degrees(layout.opening), degrees(Math.PI * 2 - layout.opening)];
+  return `${SKY_LETTERING}.hand{display:none}@media (prefers-reduced-motion:no-preference){`
+    + `.hand{display:inline;transform-origin:${fix(layout.center.x)}px ${fix(layout.center.y)}px;animation:turn ${TURN.cycle}s linear infinite}`
+    + `.star{transform-box:fill-box;transform-origin:center;animation:pass ${TURN.cycle}s ease-out infinite}`
+    + `.bright{animation-name:pass-bright}`
+    + `@keyframes turn{0%,${percent(start)}{transform:${first};opacity:0}${percent(start + 0.5)}{opacity:1}`
+    + `${percent(end - 0.5)}{opacity:1}${percent(end)},to{transform:${last};opacity:0}}`
+    + `@keyframes pass{0%{transform:none}1%{transform:scale(2.1)}8%{transform:none}}`
+    + `@keyframes pass-bright{0%{transform:none}1.5%{transform:scale(1.4)}10%{transform:none}}}`;
+}
+
+/** The hand goes through the repositories in the order they were created. */
+function skyHand(layout: SkyLayout, ink: string) {
+  const { center, radius, rim, scale, glyph } = layout;
+  const from = 22 * glyph;
+  return node(
+    "g",
+    { class: "hand" },
+    node("path", {
+      d: `M${fix(center.x)} ${fix(center.y - from)}V${fix(center.y - rim)}`,
+      stroke: ink,
+      "stroke-width": fix(Math.max(1, 1.5 * scale)),
+    }),
+    node("circle", { cx: fix(center.x), cy: fix(center.y - radius), r: fix(3.4 * glyph), fill: ink }),
+  );
+}
+
+/** Seconds until the hand reaches a star. */
+function passesAt(order: number, count: number) {
+  return Math.round((TURN.before + (TURN.sweep * (order + 0.5)) / count) * 100) / 100;
 }
 
 /** The whole sheet as a tree: frame, title, chart and legend. */
@@ -227,28 +284,31 @@ export function skySheet(data: SkyData, options: SkyOptions = {}): SkyNode {
     ));
   });
 
-  legend.push(legendTitle(words.legendReading, sheet.reading.x, sheet.reading.y));
-  words.reading.forEach(({ term, meaning }, index) => {
-    legend.push(node(
-      "text",
-      {
-        class: "sans",
-        x: fix(sheet.reading.x),
-        y: fix(sheet.reading.y + 7 * k + text.line * (index + 1)),
-        "font-size": fix(text.note),
-        fill: ink.soft,
-      },
-      node("tspan", { fill: ink.ink }, term),
-      ` ${meaning}`,
-    ));
-  });
+  const { reading } = sheet;
+  if (reading) {
+    legend.push(legendTitle(words.legendReading, reading.x, reading.y));
+    words.reading.forEach(({ term, meaning }, index) => {
+      legend.push(node(
+        "text",
+        {
+          class: "sans",
+          x: fix(reading.x),
+          y: fix(reading.y + 7 * k + text.line * (index + 1)),
+          "font-size": fix(text.note),
+          fill: ink.soft,
+        },
+        node("tspan", { fill: ink.ink }, term),
+        ` ${meaning}`,
+      ));
+    });
+  }
 
   const stars = drawing.stars.map(({ star, shapes }) => node(
     "a",
     {
       href: repositoryUrl(data.login, star.repository.name),
-      class: "star",
-      style: motion ? `animation-delay:${starDelay(star, count)}ms` : undefined,
+      class: motion && star.repository.stars >= 100 ? "star bright" : "star",
+      style: motion ? `animation-delay:${passesAt(star.order, count)}s` : undefined,
     },
     node("title", {}, starTitle(data.login, star, locale)),
     ...shapes,
@@ -270,6 +330,7 @@ export function skySheet(data: SkyData, options: SkyOptions = {}): SkyNode {
     ...frame,
     ...heading,
     ...drawing.back,
+    ...(motion && count ? [skyHand(layout, ink.mark)] : []),
     node("g", drawing.outline, ...stars),
     ...drawing.front,
     ...legend,

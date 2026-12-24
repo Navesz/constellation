@@ -107,6 +107,8 @@ export type SkyLayoutOptions = {
   type?: number;
   /** Most names to print beside stars. */
   names?: number;
+  /** Sizes of those names before `type` enlarges them: the brightest three, and the others. */
+  nameSizes?: readonly [large: number, small: number];
   ringLabel: (days: number) => string;
 };
 
@@ -334,7 +336,7 @@ export function starReach(size: number, stars: number) {
 }
 
 export function layoutSky(data: SkyData, options: SkyLayoutOptions): SkyLayout {
-  const { center, radius, ringLabel } = options;
+  const { center, radius, ringLabel, nameSizes = [19, 15.5] } = options;
   const scale = radius / 470;
   const type = scale * (options.type ?? 1);
   const glyph = Math.sqrt(scale * type);
@@ -466,7 +468,7 @@ export function layoutSky(data: SkyData, options: SkyLayoutOptions): SkyLayout {
       && Math.hypot(other.x - star.x, other.y - star.y) < other.size)) continue;
     // Large lettering is for bright stars, not for the first names of a faint sky.
     const large = labels.length < 3 && star.repository.stars >= 10;
-    const fontSize = Math.max(12, (large ? 19 : 15.5) * type);
+    const fontSize = Math.max(12, nameSizes[large ? 0 : 1] * type);
     const text = shorten(star.repository.name, fontSize, radius * 0.8);
     const width = measureText(text, fontSize, 500);
     const height = fontSize * 1.08;

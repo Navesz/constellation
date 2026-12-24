@@ -1,3 +1,4 @@
+import type { SkyData } from "./sky-data.ts";
 import type { SkyTheme } from "./sky-draw.ts";
 import { skyWords, type SkyLocale } from "./sky-text.ts";
 import { PAGES_SITE_URL } from "./site.ts";
@@ -5,11 +6,12 @@ import { PAGES_SITE_URL } from "./site.ts";
 export const SKY_FORMATS = {
   poster: { width: 1200, height: 1500 },
   wide: { width: 1600, height: 900 },
+  phone: { width: 648, height: 1200 },
 } as const;
 export type SkyFormat = keyof typeof SKY_FORMATS;
 
 export function skyFilename(login: string, format: SkyFormat, theme: SkyTheme, extension: "svg" | "png") {
-  const suffix = [format === "wide" ? "wide" : "", theme === "paper" ? "paper" : ""].filter(Boolean);
+  const suffix = [format === "poster" ? "" : format, theme === "paper" ? "paper" : ""].filter(Boolean);
   return `${["sky", login.toLowerCase(), ...suffix].join("-")}.${extension}`;
 }
 

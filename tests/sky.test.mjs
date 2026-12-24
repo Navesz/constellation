@@ -21,11 +21,12 @@ const COUNTS = [0, 1, 3, 19, 57, 300];
 const skies = [...COUNTS.map((count) => inventedSky(count)), ...featuredSkies];
 const label = (sky) => `${sky.login} with ${sky.repositories.length}`;
 
-/** The shapes the site really draws: both files, a desktop page and a phone page. */
+/** The shapes that are really drawn: the three files and the page of a phone. */
 const CHARTS = [
   { name: "poster", radius: 470, type: 1, names: 20 },
   { name: "wide", radius: 336, type: 1.62, names: 8 },
   { name: "phone", radius: 158, type: 2.56, names: 6 },
+  { name: "phone sheet", radius: 256, type: (1.76 * 470) / 256, names: 9, nameSizes: [13.7, 12.5] },
 ];
 const layout = (sky, chart) => layoutSky(sky, {
   center: { x: 600, y: 600 },
@@ -387,6 +388,42 @@ test("moves only when asked, and never for people who prefer less motion", () =>
   assert.doesNotMatch(style.slice(0, style.indexOf("@media")), /animation/);
   // A program that ignores CSS animation still shows every star in its place.
   assert.doesNotMatch(moving, /opacity="0"/);
+});
+
+test("shows the finished chart in the first frame, and only then lets the hand turn", () => {
+  const root = parseXml(renderSky(inventedSky(57), { motion: true }).trimEnd());
+  const style = findAll(root, ({ tag }) => tag === "style")[0].text;
+  const rule = (selector) => style.match(new RegExp(`\\${selector}\\{([^}]*)\\}`, "g"));
+
+  // Without a fill mode a star that still waits for the hand stays as it was drawn.
+  assert.doesNotMatch(rule(".star")[0], /backwards|both/);
+  for (const [, frames] of style.matchAll(/@keyframes pass[\w-]*\{0%\{([^}]*)\}/g)) assert.equal(frames, "transform:none");
+  assert.match(style.slice(0, style.indexOf("@media")), /\.hand\{display:none\}/);
+  assert.match(style, /@keyframes turn\{0%,[\d.]+%\{[^}]*opacity:0\}/);
+
+  // The hand reaches the repositories in the order they were created.
+  const delays = new Map(findAll(root, ({ attrs }) => attrs.class?.startsWith("star"))
+    .map(({ attrs }) => [attrs.href.split("/").at(-1), Number(attrs.style.match(/^animation-delay:([\d.]+)s$/)[1])]));
+  const inOrder = [...inventedSky(57).repositories]
+    .sort((first, second) => (first.createdAt < second.createdAt ? -1 : 1))
+    .map(({ name }) => delays.get(name));
+  assert.equal(inOrder.length, 57);
+  inOrder.forEach((delay, index) => assert.ok(delay > (inOrder[index - 1] ?? 1), `star ${index} waits ${delay}s`));
+  const [cycle] = rule(".star")[0].match(/(?<=pass )\d+(?=s)/);
+  assert.ok(inOrder.at(-1) < Number(cycle));
+});
+
+test("letters the phone sheet large enough for a README 324 px wide", () => {
+  const { width } = SKY_FORMATS.phone;
+  for (const sky of skies.filter(({ repositories }) => repositories.length)) {
+    for (const locale of ["en", "pt-BR"]) {
+      const root = parseXml(renderSky(sky, { ...SKY_FORMATS.phone, locale }).trimEnd());
+      const sizes = findAll(root, ({ tag }) => tag === "text").map(({ attrs }) => (Number(attrs["font-size"]) * 324) / width);
+      // One Portuguese sentence, the one of a sky that was cut, is longer than the rest.
+      const floor = locale === "pt-BR" && sky.total > sky.repositories.length ? 10 : 11;
+      assert.ok(Math.min(...sizes) >= floor, `${label(sky)}, ${locale}: ${Math.min(...sizes)} px`);
+    }
+  }
 });
 
 test("carries its lettering inside the file", () => {
