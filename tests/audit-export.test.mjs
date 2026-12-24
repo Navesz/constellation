@@ -94,7 +94,7 @@ test("preserves comparison, source diagnostics and null measurements", () => {
 
 test("creates stable, sanitized JSON filenames", () => {
   assert.equal(auditDataFilename("Octo_Cat", "Hub Bot"), "constellation-octo-cat-vs-hub-bot.json");
-  assert.equal(auditDataFilename("***"), "constellation-perfil.json");
+  assert.equal(auditDataFilename("***"), "constellation-profile.json");
 });
 
 test("builds canonical share routes without inherited path, query or fragment", () => {

@@ -4,19 +4,23 @@ import {
   type AuditResponse,
   type AuditSourceDiagnostic,
 } from "./achievements.ts";
+import { limitedRequests } from "./github-audit.ts";
+import { DEFAULT_LOCALE } from "./i18n/locale.ts";
+import { recognize, wordsFor, type Say } from "./i18n/words.ts";
 import {
   PUBLIC_API_REQUEST_ID_HEADER,
   PUBLIC_API_REQUEST_ID_PATTERN,
 } from "./public-api.ts";
 
-export const INCOMPATIBLE_AUDIT_RESPONSE_MESSAGE =
-  "A API do Constellation retornou uma resposta incompatível. Atualize a página e tente novamente.";
-
-export class AuditApiResponseError extends Error {
+/** A reading that failed. It knows what happened, not yet in which language to say it. */
+export class AuditReadingError extends Error {
+  readonly say: Say;
   readonly requestId: string | null;
 
-  constructor(message: string, requestId: string | null) {
-    super(message);
+  constructor(say: Say, requestId: string | null = null) {
+    super(say(wordsFor(DEFAULT_LOCALE)));
+    this.name = "AuditReadingError";
+    this.say = say;
     this.requestId = requestId;
   }
 }
@@ -231,34 +235,33 @@ function auditRequestId(response: Response) {
   return PUBLIC_API_REQUEST_ID_PATTERN.test(value) ? value : null;
 }
 
-function auditResponseError(response: Response, message: string) {
-  return new AuditApiResponseError(message, auditRequestId(response));
+/** What to tell the person about a failed reading; `fallback` covers failures nobody foresaw. */
+export function auditFailureMessage(value: unknown, fallback: Say): Say {
+  if (!(value instanceof AuditReadingError)) return fallback;
+  const { say, requestId } = value;
+  return requestId ? (words) => words.withReference(say(words), requestId) : say;
 }
 
-export function auditApiFailureMessage(value: unknown, fallback: string) {
-  const message = value instanceof Error ? value.message : fallback;
-  const requestId = value instanceof AuditApiResponseError ? value.requestId : null;
-  return requestId
-    ? `${message} Referência da requisição: ${requestId}.`
-    : message;
+/** The API writes its errors in one language, and the reader may have chosen the other. */
+function apiErrorMessage(status: number, { error, retryAt }: AuditErrorResponse): Say {
+  if (status === 429 && retryAt) return limitedRequests(retryAt);
+  return recognize(error, (words) => words.failures) ?? (() => error);
 }
 
-export async function readAuditApiResponse(response: Response, fallbackError: string) {
+export async function readAuditApiResponse(response: Response, fallback: Say) {
+  const failure = (say: Say) => new AuditReadingError(say, auditRequestId(response));
+  const incompatible: Say = (words) => words.failures.incompatible;
   let payload: unknown;
   try {
     payload = await response.json();
   } catch {
-    throw auditResponseError(
-      response,
-      response.ok ? INCOMPATIBLE_AUDIT_RESPONSE_MESSAGE : fallbackError,
-    );
+    throw failure(response.ok ? incompatible : fallback);
   }
 
   if (!response.ok) {
-    throw auditResponseError(response, parseAuditErrorResponse(payload)?.error ?? fallbackError);
+    const answer = parseAuditErrorResponse(payload);
+    throw failure(answer ? apiErrorMessage(response.status, answer) : fallback);
   }
-  if (!isAuditResponse(payload)) {
-    throw auditResponseError(response, INCOMPATIBLE_AUDIT_RESPONSE_MESSAGE);
-  }
+  if (!isAuditResponse(payload)) throw failure(incompatible);
   return payload;
 }

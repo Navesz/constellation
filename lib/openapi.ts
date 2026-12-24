@@ -1,4 +1,5 @@
 import { AUDIT_SCHEMA_VERSION } from "./achievements.ts";
+import { DEFAULT_LOCALE, LANGUAGE_PARAMETER, LOCALE_PARAMETER } from "./i18n/locale.ts";
 import { AUDIT_SCHEMA_LINK_HEADER, AUDIT_SCHEMA_PATH } from "./audit-schema.ts";
 import {
   AUDIT_EXPORT_SCHEMA_PATH,
@@ -228,6 +229,18 @@ export const openApiDocument = {
               minLength: 1,
               maxLength: 11,
               pattern: "^[0-9a-z]+$",
+            },
+          },
+          {
+            name: LANGUAGE_PARAMETER,
+            in: "query",
+            required: false,
+            description:
+              "Language of the sentences in the response, errors included. Numbers and shape do not change.",
+            schema: {
+              type: "string",
+              enum: Object.values(LOCALE_PARAMETER),
+              default: LOCALE_PARAMETER[DEFAULT_LOCALE],
             },
           },
         ],

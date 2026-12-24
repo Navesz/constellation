@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE } from "./i18n/locale.ts";
 import type { SkyData } from "./sky-data.ts";
 import {
   SKY_INKS,
@@ -107,7 +108,7 @@ function skyStyle(layout: SkyLayout, motion: boolean) {
 
 /** The whole sheet as a tree: frame, title, chart and legend. */
 export function skySheet(data: SkyData, options: SkyOptions = {}): SkyNode {
-  const { width = 1200, height = 1500, theme = "night", locale = "pt-BR", motion = false } = options;
+  const { width = 1200, height = 1500, theme = "night", locale = DEFAULT_LOCALE, motion = false } = options;
   const words = skyWords(locale);
   const ink = SKY_INKS[theme];
   const sheet = composeSheet(width, height);

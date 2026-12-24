@@ -1,5 +1,7 @@
 import type { AuditResponse, AuditSourceAvailability } from "./achievements";
 import { formatGitHubRetryAt } from "./github-request.ts";
+import type { Locale } from "./i18n/locale.ts";
+import { wordsFor } from "./i18n/words.ts";
 
 export type AuditEvidenceSource = {
   id: "profile" | "achievements" | "mergedPullRequests" | "repositories";
@@ -18,81 +20,72 @@ function githubSearchUrl(path: "issues" | "repositories", parameters: Record<str
   return url.toString();
 }
 
-function countResult(value: number | null, singular: string, plural: string) {
-  if (value === null) return "contagem não retornada";
-  return `${value.toLocaleString("pt-BR")} ${value === 1 ? singular : plural}`;
-}
+/** The diagnostics keep the language of the audit; localizeAudit changes both together. */
+export function buildAuditEvidenceSources(audit: AuditResponse, locale: Locale): AuditEvidenceSource[] {
+  const words = wordsFor(locale).evidence;
+  const { metrics, profile, sources } = audit;
+  const { topRepository } = metrics;
 
-function unavailableResult(
-  audit: AuditResponse,
-  source: "achievements" | "mergedPullRequests" | "repositories",
-) {
-  const diagnostic = audit.sourceDiagnostics?.[source];
-  if (!diagnostic) return "leitura indisponível";
+  const counted = (value: number | null, say: (value: number) => string) =>
+    value === null ? words.notReturned : say(value);
 
-  const retryLabel = diagnostic.retryAt ? formatGitHubRetryAt(diagnostic.retryAt) : null;
-  return `indisponível · ${diagnostic.message}${retryLabel ? ` · tente novamente após ${retryLabel}` : ""}`;
-}
+  function lost(source: "achievements" | "mergedPullRequests" | "repositories") {
+    const diagnostic = audit.sourceDiagnostics?.[source];
+    if (!diagnostic) return words.readingUnavailable;
+    const time = diagnostic.retryAt ? formatGitHubRetryAt(diagnostic.retryAt) : null;
+    return time ? words.lostUntil(diagnostic.message, time) : words.lost(diagnostic.message);
+  }
 
-export function buildAuditEvidenceSources(audit: AuditResponse): AuditEvidenceSource[] {
-  const login = audit.profile.login;
-  const encodedLogin = encodeURIComponent(login);
+  const about = ({ label, method, detail }: { label: string; method: string; detail: string }) =>
+    ({ label, method, detail });
 
   return [
     {
       id: "profile",
-      label: "Perfil público",
-      method: "API pública de usuários",
-      detail: "Identidade, seguidores e total de repositórios públicos.",
+      ...about(words.profile),
       status: "available",
-      result: `${audit.profile.followers.toLocaleString("pt-BR")} seguidores · ${audit.profile.publicRepos.toLocaleString("pt-BR")} repositórios`,
-      url: `https://api.github.com/users/${encodedLogin}`,
-      urlLabel: "abrir resposta JSON",
+      result: words.profile.result(profile.followers, profile.publicRepos),
+      url: `https://api.github.com/users/${encodeURIComponent(profile.login)}`,
+      urlLabel: words.openJson,
     },
     {
       id: "achievements",
-      label: "Selos visíveis",
-      method: "Perfil público renderizado",
-      detail: "Somente conquistas que o titular decidiu exibir publicamente.",
-      status: audit.sources.achievements,
-      result: audit.sources.achievements === "available"
-        ? countResult(audit.visibleAchievementCount, "selo visível", "selos visíveis")
-        : unavailableResult(audit, "achievements"),
-      url: `${audit.profile.htmlUrl}?tab=achievements`,
-      urlLabel: "abrir aba de conquistas",
+      ...about(words.achievements),
+      status: sources.achievements,
+      result: sources.achievements === "available"
+        ? counted(audit.visibleAchievementCount, words.achievements.result)
+        : lost("achievements"),
+      url: `${profile.htmlUrl}?tab=achievements`,
+      urlLabel: words.openAchievements,
     },
     {
       id: "mergedPullRequests",
-      label: "PRs mesclados",
-      method: "Busca pública de issues e pull requests",
-      detail: "Pull requests públicos do autor que estão marcados como mesclados.",
-      status: audit.sources.mergedPullRequests,
-      result: audit.sources.mergedPullRequests === "available"
-        ? countResult(audit.metrics.mergedPullRequests, "PR mesclado", "PRs mesclados")
-        : unavailableResult(audit, "mergedPullRequests"),
+      ...about(words.mergedPullRequests),
+      status: sources.mergedPullRequests,
+      result: sources.mergedPullRequests === "available"
+        ? counted(metrics.mergedPullRequests, words.mergedPullRequests.result)
+        : lost("mergedPullRequests"),
       url: githubSearchUrl("issues", {
-        q: `is:pr author:${login} is:merged`,
+        q: `is:pr author:${profile.login} is:merged`,
       }),
-      urlLabel: "abrir resposta JSON",
+      urlLabel: words.openJson,
     },
     {
       id: "repositories",
-      label: "Projeto principal",
-      method: "Busca pública de repositórios por estrelas",
-      detail: "Repositórios autorais, sem forks, ordenados por estrelas em todo o perfil.",
-      status: audit.sources.repositories,
-      result: audit.sources.repositories === "available"
-        ? audit.metrics.topRepository
-          ? `${audit.metrics.topRepository.name} · ${countResult(audit.metrics.topRepository.stars, "estrela", "estrelas")}`
-          : "nenhum repositório autoral encontrado"
-        : unavailableResult(audit, "repositories"),
+      ...about(words.repositories),
+      status: sources.repositories,
+      result: sources.repositories === "available"
+        ? topRepository
+          ? `${topRepository.name} · ${words.repositories.result(topRepository.stars)}`
+          : words.repositories.none
+        : lost("repositories"),
       url: githubSearchUrl("repositories", {
-        q: `user:${login} fork:false`,
+        q: `user:${profile.login} fork:false`,
         sort: "stars",
         order: "desc",
         per_page: "1",
       }),
-      urlLabel: "abrir resposta JSON",
+      urlLabel: words.openJson,
     },
   ];
 }

@@ -2,15 +2,13 @@ import { isActionableAchievement, type AchievementProgress } from "./achievement
 
 export type AchievementFilter = "all" | "visible" | "actionable" | "historical" | "withoutPublicCounter";
 
-export const ACHIEVEMENT_FILTER_OPTIONS: ReadonlyArray<{
-  id: AchievementFilter;
-  label: string;
-}> = [
-  { id: "all", label: "Todas" },
-  { id: "visible", label: "Visíveis" },
-  { id: "actionable", label: "Próximo marco" },
-  { id: "historical", label: "Históricas" },
-  { id: "withoutPublicCounter", label: "Sem contador público" },
+/** In the order they are offered; their names are in lib/i18n. */
+export const ACHIEVEMENT_FILTERS: readonly AchievementFilter[] = [
+  "all",
+  "visible",
+  "actionable",
+  "historical",
+  "withoutPublicCounter",
 ];
 
 function hasNoPublicCounter(achievement: AchievementProgress) {

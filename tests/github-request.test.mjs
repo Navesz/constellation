@@ -36,7 +36,7 @@ test("distinguishes network failures from timeout failures", async () => {
     (error) => error instanceof GitHubRequestError && error.reason === "network",
   );
 
-  assert.deepEqual(githubFailureDiagnostic(new GitHubRequestError("network")), {
+  assert.deepEqual(githubFailureDiagnostic(new GitHubRequestError("network"), "pt-BR"), {
     reason: "network",
     message: "falha de rede ao consultar o GitHub",
   });
@@ -94,11 +94,11 @@ test("propagates retry guidance only for rate-limit responses", () => {
     now,
   );
 
-  assert.deepEqual(githubFailureDiagnostic(rateLimit), {
+  assert.deepEqual(githubFailureDiagnostic(rateLimit, "pt-BR"), {
     reason: "rate-limit",
     message: "limite temporário de consultas do GitHub",
     retryAt: "2026-07-31T12:01:30.000Z",
   });
   assert.equal(upstream.retryAt, null);
-  assert.equal("retryAt" in githubFailureDiagnostic(upstream), false);
+  assert.equal("retryAt" in githubFailureDiagnostic(upstream, "pt-BR"), false);
 });

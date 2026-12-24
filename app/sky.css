@@ -188,14 +188,9 @@
   text-transform: uppercase;
 }
 
-.search button:hover:not(:disabled) {
+.search button:hover {
   background: var(--mark);
   color: #16222c;
-}
-
-.search button:disabled {
-  cursor: wait;
-  opacity: 0.7;
 }
 
 .search > p {
@@ -520,6 +515,11 @@
   font-size: 0.88rem;
 }
 
+.sky-export-status:empty {
+  min-height: 0;
+  margin: 0;
+}
+
 .sky-readme {
   max-width: 860px;
   margin-top: 4px;
@@ -716,8 +716,20 @@
     margin-top: 18px;
   }
 
+  .sky {
+    padding-bottom: 36px;
+  }
+
+  .sky-side {
+    padding-top: 22px;
+  }
+
   .sky-lede {
     margin: 14px 0 20px;
+  }
+
+  .sky + * {
+    margin-top: 32px;
   }
 
   .sky-export-actions {
@@ -728,6 +740,10 @@
 @media (max-width: 600px) {
   .sky h1 {
     font-size: clamp(2.3rem, 11.5vw, 3rem);
+  }
+
+  .sky-examples {
+    column-gap: 14px;
   }
 
   .sky-legend {

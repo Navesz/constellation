@@ -12,6 +12,7 @@ import {
 } from "react";
 import { downloadBlob, downloadTextFile } from "@/lib/browser-download";
 import { DEFAULT_LOGIN, FEATURED_LOGINS } from "@/lib/featured";
+import type { Say } from "@/lib/i18n/words";
 import { readSky, skyFailureMessage } from "@/lib/profile-reading";
 import { sitePath } from "@/lib/site";
 import type { SkyData, SkyRepository } from "@/lib/sky-data";
@@ -19,24 +20,33 @@ import { SKY_INKS, repositoryUrl, starGlyph, type SkyTheme } from "@/lib/sky-dra
 import { SKY_FORMATS, skyFilename, skyPng, skyReadmeSnippet, type SkyFormat } from "@/lib/sky-export";
 import { layoutLanguages, magnitudeScale, starSize } from "@/lib/sky-layout";
 import { skyCount, skyDate, skyElapsed, skyMagnitude, skyWords } from "@/lib/sky-text";
+import { useLanguage } from "./language";
 import { SkyChart } from "./sky-chart";
 
-const LOCALE = "pt-BR";
-const words = skyWords(LOCALE);
-const amount = (value: number) => skyCount(value, LOCALE);
-const day = (iso: string) => skyDate(iso, LOCALE);
 const NOTHING_YET: SkyData = { login: "", repositories: [], total: 0, readAt: "1970-01-01T00:00:00.000Z" };
 
-type SkyReading = { login: string; request: string | null; data: SkyData | null; error: string };
+type SkyReading = { login: string; request: string | null; data: SkyData | null; error: Say | null };
+
+/** The words of the page around the chart, the words inside it, and how it writes numbers. */
+function useSkyWords() {
+  const { locale, words } = useLanguage();
+  return {
+    locale,
+    page: words.sky,
+    chart: skyWords(locale),
+    amount: (value: number) => skyCount(value, locale),
+    day: (iso: string) => skyDate(iso, locale),
+  };
+}
 
 /** Reads the chart of one login; `request` changes when the person asks for a new reading. */
 function useSky(login: string, request: string | null) {
-  const [reading, setReading] = useState<SkyReading>({ login: "", request: null, data: null, error: "" });
+  const [reading, setReading] = useState<SkyReading>({ login: "", request: null, data: null, error: null });
 
   useEffect(() => {
     let current = true;
     readSky(login, { refresh: request }).then(
-      (data) => { if (current) setReading({ login, request, data, error: "" }); },
+      (data) => { if (current) setReading({ login, request, data, error: null }); },
       (error) => {
         if (!current) return;
         setReading((before) => ({
@@ -54,21 +64,18 @@ function useSky(login: string, request: string | null) {
   const settled = reading.login === login && reading.request === request;
   return {
     data: reading.login === login ? reading.data : null,
-    error: settled ? reading.error : "",
+    error: settled ? reading.error : null,
     loading: !settled,
   };
 }
 
-function since(iso: string, readAt: string) {
-  const days = (Date.parse(readAt) - Date.parse(iso)) / 86_400_000;
-  return days < 1 ? "nas 24 horas antes da leitura" : `${skyElapsed(days, LOCALE)} antes da leitura`;
-}
-
 function StarReading({ data, repository }: { data: SkyData; repository: SkyRepository }) {
+  const { locale, page, chart, amount, day } = useSkyWords();
+  const daysSincePush = (Date.parse(data.readAt) - Date.parse(repository.pushedAt)) / 86_400_000;
   return (
     <>
       <p className="sky-reading-kind">
-        {repository.language ?? words.noLanguage}{repository.archived ? ` · ${words.archived}` : ""}
+        {repository.language ?? chart.noLanguage}{repository.archived ? ` · ${chart.archived}` : ""}
       </p>
       <h2>
         <a href={repositoryUrl(data.login, repository.name)} target="_blank" rel="noreferrer">
@@ -77,11 +84,16 @@ function StarReading({ data, repository }: { data: SkyData; repository: SkyRepos
       </h2>
       {repository.description ? <p className="sky-reading-text">{repository.description}</p> : null}
       <dl>
-        <div><dt>estrelas</dt><dd>{amount(repository.stars)}</dd></div>
-        <div><dt>criado</dt><dd>{day(repository.createdAt)}</dd></div>
+        <div><dt>{page.stars}</dt><dd>{amount(repository.stars)}</dd></div>
+        <div><dt>{page.created}</dt><dd>{day(repository.createdAt)}</dd></div>
         <div>
-          <dt>último push</dt>
-          <dd>{day(repository.pushedAt)} <small>{since(repository.pushedAt, data.readAt)}</small></dd>
+          <dt>{page.lastPush}</dt>
+          <dd>
+            {day(repository.pushedAt)}{" "}
+            <small>
+              {daysSincePush < 1 ? page.withinADay : page.beforeReading(skyElapsed(daysSincePush, locale))}
+            </small>
+          </dd>
         </div>
       </dl>
     </>
@@ -92,23 +104,24 @@ function ProfileReading({ data, headingRef }: {
   data: SkyData;
   headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
+  const { page, chart, amount, day } = useSkyWords();
   const stars = data.repositories.reduce((sum, repository) => sum + repository.stars, 0);
   const count = data.repositories.length;
   return (
     <>
-      <p className="sky-reading-kind">lido em {day(data.readAt)}</p>
+      <p className="sky-reading-kind">{page.readOn(day(data.readAt))}</p>
       <h2 className="audit-focus-target" ref={headingRef} tabIndex={-1}>@{data.login}</h2>
       <p className="sky-reading-text">
         {count === 0
-          ? "Nenhum repositório público próprio. Forks não entram no mapa."
+          ? page.noneOfItsOwn
           : data.total > count
-            ? `No mapa estão ${words.truncated(amount(count), amount(data.total))}. Forks não entram.`
-            : `${words.repositories(amount(count), count === 1)} e ${words.stars(amount(stars), stars === 1)}. Forks não entram.`}
+            ? page.truncated(chart.truncated(amount(count), amount(data.total)))
+            : page.totals(chart.repositories(amount(count), count === 1), chart.stars(amount(stars), stars === 1))}
       </p>
       {count ? (
         <p className="sky-reading-hint">
-          <span className="for-pointer">Aponte para uma estrela, ou use as setas do teclado no mapa.</span>
-          <span className="for-touch">Toque em uma estrela para ler o repositório.</span>
+          <span className="for-pointer">{page.pointerHint}</span>
+          <span className="for-touch">{page.touchHint}</span>
         </p>
       ) : null}
     </>
@@ -116,12 +129,13 @@ function ProfileReading({ data, headingRef }: {
 }
 
 function Legend({ data, theme, glyph }: { data: SkyData; theme: SkyTheme; glyph: number }) {
+  const { page, chart, amount } = useSkyWords();
   const ink = SKY_INKS[theme];
   const languages = useMemo(() => layoutLanguages(data.repositories), [data]);
   return (
-    <div className="sky-legend" role="group" aria-label="Legenda do mapa">
+    <div className="sky-legend" role="group" aria-label={page.legend}>
       <div>
-        <h3>{words.legendStars}</h3>
+        <h3>{chart.legendStars}</h3>
         <ul className="sky-legend-stars">
           {magnitudeScale(data.repositories).map((stars) => {
             const size = starSize(stars, glyph, data.repositories.length);
@@ -140,20 +154,20 @@ function Legend({ data, theme, glyph }: { data: SkyData; theme: SkyTheme; glyph:
         </ul>
       </div>
       <div>
-        <h3>{words.legendLanguages}</h3>
+        <h3>{chart.legendLanguages}</h3>
         <ul className="sky-legend-languages">
           {languages.map((language) => (
             <li key={language.name ?? "-"}>
               <i style={{ background: ink.hues[language.hue] }} aria-hidden="true" />
-              {language.name ?? words.otherLanguages} <span>{amount(language.count)}</span>
+              {language.name ?? chart.otherLanguages} <span>{amount(language.count)}</span>
             </li>
           ))}
         </ul>
       </div>
       <div>
-        <h3>{words.legendReading}</h3>
+        <h3>{chart.legendReading}</h3>
         <dl>
-          {words.reading.map(({ term, meaning }) => (
+          {chart.reading.map(({ term, meaning }) => (
             <div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>
           ))}
         </dl>
@@ -163,21 +177,23 @@ function Legend({ data, theme, glyph }: { data: SkyData; theme: SkyTheme; glyph:
 }
 
 function RepositoryTable({ data }: { data: SkyData }) {
+  const { page, chart, amount, day } = useSkyWords();
+  const { columns } = page;
   const [open, setOpen] = useState(false);
   return (
     <details className="sky-table" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>Ver o mapa em tabela</summary>
+      <summary>{page.table}</summary>
       {open ? (
-        <div className="sky-table-wrap" tabIndex={0} role="region" aria-label={`Repositórios de @${data.login}`}>
+        <div className="sky-table-wrap" tabIndex={0} role="region" aria-label={page.tableRegion(data.login)}>
           <table>
-            <caption>Os mesmos repositórios do mapa, do que tem mais estrelas ao que tem menos.</caption>
+            <caption>{page.tableCaption}</caption>
             <thead>
               <tr>
-                <th scope="col">Repositório</th>
-                <th scope="col">Estrelas</th>
-                <th scope="col">Linguagem</th>
-                <th scope="col">Criado</th>
-                <th scope="col">Último push</th>
+                <th scope="col">{columns.repository}</th>
+                <th scope="col">{columns.stars}</th>
+                <th scope="col">{columns.language}</th>
+                <th scope="col">{columns.created}</th>
+                <th scope="col">{columns.lastPush}</th>
               </tr>
             </thead>
             <tbody>
@@ -185,7 +201,7 @@ function RepositoryTable({ data }: { data: SkyData }) {
                 <tr key={repository.name}>
                   <th scope="row">
                     <a href={repositoryUrl(data.login, repository.name)} target="_blank" rel="noreferrer">{repository.name}</a>
-                    {repository.archived ? <small> {words.archived}</small> : null}
+                    {repository.archived ? <small> {chart.archived}</small> : null}
                   </th>
                   <td>{amount(repository.stars)}</td>
                   <td>{repository.language ?? "—"}</td>
@@ -229,41 +245,44 @@ function ExportBar({ data, theme, onTheme }: {
   theme: SkyTheme;
   onTheme: (theme: SkyTheme) => void;
 }) {
+  const { words } = useLanguage();
+  const { locale, page, day } = useSkyWords();
   const [format, setFormat] = useState<SkyFormat>("poster");
   const [readme, setReadme] = useState(false);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<{ say: Say } | null>(null);
+  const report = (say: Say) => setStatus({ say });
   const { width, height } = SKY_FORMATS[format];
   const readmeFile = skyFilename(data.login, "wide", theme, "svg");
-  const snippet = skyReadmeSnippet(data.login, readmeFile, LOCALE);
+  const snippet = skyReadmeSnippet(data.login, readmeFile, locale);
 
   // The drawing of the sheet carries its fonts, so it is loaded only when someone wants a file.
   async function draw(shape: SkyFormat, motion: boolean) {
     const { renderSky } = await import("@/lib/sky");
-    return renderSky(data, { ...SKY_FORMATS[shape], theme, locale: LOCALE, motion });
+    return renderSky(data, { ...SKY_FORMATS[shape], theme, locale, motion });
   }
 
   async function saveSvg(shape: SkyFormat) {
     const filename = skyFilename(data.login, shape, theme, "svg");
     downloadTextFile(await draw(shape, true), "image/svg+xml", filename);
-    setStatus(`${filename} baixado.`);
+    report(({ sky }) => sky.downloaded(filename));
   }
 
   async function savePng() {
     const filename = skyFilename(data.login, format, theme, "png");
     try {
       downloadBlob(await skyPng(await draw(format, false), width, height), filename);
-      setStatus(`${filename} baixado, com ${width * 2} × ${height * 2} px.`);
+      report(({ sky }) => sky.downloadedPng(filename, width * 2, height * 2));
     } catch {
-      setStatus("Este navegador não conseguiu gerar o PNG. O SVG continua disponível.");
+      report(({ sky }) => sky.pngFailed);
     }
   }
 
   async function copySnippet() {
     try {
       await navigator.clipboard.writeText(snippet);
-      setStatus("Trecho copiado.");
+      report(({ sky }) => sky.snippetCopied);
     } catch {
-      setStatus("Este navegador não permitiu copiar. Selecione o trecho e copie à mão.");
+      report(({ sky }) => sky.copyFailed);
     }
   }
 
@@ -271,40 +290,40 @@ function ExportBar({ data, theme, onTheme }: {
     <div className="sky-export">
       <div className="sky-export-row">
         <Choice
-          legend="Folha"
+          legend={page.sheet}
           value={theme}
           onChange={onTheme}
-          options={[{ value: "night", label: "Noite" }, { value: "paper", label: "Papel" }]}
+          options={[{ value: "night", label: page.night }, { value: "paper", label: page.paper }]}
         />
         <Choice
-          legend="Formato"
+          legend={page.format}
           value={format}
           onChange={setFormat}
-          options={[{ value: "poster", label: "Pôster" }, { value: "wide", label: "Largo" }]}
+          options={[{ value: "poster", label: page.poster }, { value: "wide", label: page.wide }]}
         />
         <div className="sky-export-actions">
-          <button type="button" onClick={() => saveSvg(format)}>Baixar SVG</button>
-          <button type="button" onClick={savePng}>Baixar PNG</button>
+          <button type="button" onClick={() => saveSvg(format)}>{page.downloadSvg}</button>
+          <button type="button" onClick={savePng}>{page.downloadPng}</button>
           <button type="button" aria-expanded={readme} aria-controls="sky-readme" onClick={() => setReadme(!readme)}>
-            Usar no README
+            {page.useInReadme}
           </button>
         </div>
       </div>
-      <p className="sky-export-status" role="status">{status}</p>
+      <p className="sky-export-status" role="status">{status?.say(words)}</p>
       {readme ? (
         <div className="sky-readme" id="sky-readme">
           <ol>
             <li>
-              <button type="button" onClick={() => saveSvg("wide")}>Baixe {readmeFile}</button> e coloque ao lado do
-              README do seu perfil.
+              <button type="button" onClick={() => saveSvg("wide")}>{page.downloadFile(readmeFile)}</button>{" "}
+              {page.placeFile}
             </li>
             <li>
-              Cole este trecho no README:
+              {page.pasteSnippet}
               <pre tabIndex={0}><code>{snippet}</code></pre>
-              <button type="button" onClick={copySnippet}>Copiar trecho</button>
+              <button type="button" onClick={copySnippet}>{page.copySnippet}</button>
             </li>
           </ol>
-          <p>O arquivo é um retrato de {day(data.readAt)}. Para atualizar, baixe de novo.</p>
+          <p>{page.snapshot(day(data.readAt))}</p>
         </div>
       ) : null}
     </div>
@@ -330,19 +349,17 @@ export function SkyShell({ nav, search, theme = "night", chart, reading, childre
   reading?: ReactNode;
   children?: ReactNode;
 }) {
+  const { locale, page } = useSkyWords();
   return (
     <section className="sky" id="top" data-theme={theme} aria-labelledby="main-content">
       {nav}
       <div className="sky-stage">
         <div className="sky-side">
-          <h1 id="main-content" tabIndex={-1}>Cada repositório, uma estrela.</h1>
-          <p className="sky-lede">
-            O mapa do céu de qualquer perfil do GitHub. No centro está o que recebeu push hoje;
-            perto da borda, o que ficou parado.
-          </p>
+          <h1 id="main-content" tabIndex={-1}>{page.title}</h1>
+          <p className="sky-lede">{page.lede}</p>
           {search}
-          <nav className="sky-examples" aria-label="Perfis de exemplo">
-            <span>Ou veja um exemplo</span>
+          <nav className="sky-examples" aria-label={page.exampleProfiles}>
+            <span>{page.examples}</span>
             {FEATURED_LOGINS.map((login) => (
               <Link key={login} href={`/?login=${login}`} scroll={false} prefetch={false}>{login}</Link>
             ))}
@@ -352,11 +369,11 @@ export function SkyShell({ nav, search, theme = "night", chart, reading, childre
           <SkyChart
             data={NOTHING_YET}
             theme={theme}
-            locale={LOCALE}
+            locale={locale}
             waiting
             active={null}
             onActive={() => undefined}
-            label="Mapa do céu ainda sem dados"
+            label={page.empty}
           />
         )}
         <div className="sky-reading">{reading}</div>
@@ -367,6 +384,8 @@ export function SkyShell({ nav, search, theme = "night", chart, reading, childre
 }
 
 export function SkySection({ login, request = null, pendingFocusRef, nav, search }: SkySectionProps) {
+  const { words } = useLanguage();
+  const { locale, page, chart } = useSkyWords();
   const { data, error, loading } = useSky(login, request);
   const [theme, setTheme] = useState<SkyTheme>("night");
   const [choice, setChoice] = useState<{ login: string; name: string | null }>({ login, name: null });
@@ -391,13 +410,13 @@ export function SkySection({ login, request = null, pendingFocusRef, nav, search
       reading={(
         <>
           {loading && !data ? (
-            <p className="sky-reading-text" role="status">Lendo os repositórios de @{login} no GitHub…</p>
+            <p className="sky-reading-text" role="status">{page.loading(login)}</p>
           ) : null}
           {error ? (
             <div className="sky-error audit-focus-target" role="alert" ref={errorRef} tabIndex={-1}>
-              <p>{error}</p>
-              {data ? <p>O mapa abaixo é a leitura anterior.</p> : (
-                <p><a href={sitePath(`/?login=${DEFAULT_LOGIN}`)}>Ver o céu de @{DEFAULT_LOGIN}</a></p>
+              <p>{error(words)}</p>
+              {data ? <p>{page.previousChart}</p> : (
+                <p><a href={sitePath(`/?login=${DEFAULT_LOGIN}`)}>{page.seeExample(DEFAULT_LOGIN)}</a></p>
               )}
             </div>
           ) : null}
@@ -410,11 +429,11 @@ export function SkySection({ login, request = null, pendingFocusRef, nav, search
         <SkyChart
           data={data}
           theme={theme}
-          locale={LOCALE}
+          locale={locale}
           active={active}
           onActive={onActive}
           onGlyph={setGlyph}
-          label={`${words.description(data.login, data.repositories.length, data.total)} Use as setas para percorrer e Enter para abrir.`}
+          label={`${chart.description(data.login, data.repositories.length, data.total)} ${page.howToMove}`}
         />
       ) : undefined}
     >

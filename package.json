@@ -2,7 +2,7 @@
   "name": "constellation-profile-observatory",
   "version": "0.1.0",
   "license": "Apache-2.0",
-  "description": "Observatório honesto de perfis, conquistas e sinais públicos do GitHub.",
+  "description": "Draws any GitHub profile as a star chart and audits its public signals.",
   "private": true,
   "repository": {
     "type": "git",
@@ -17,6 +17,7 @@
     "build": "vinext build",
     "start": "vinext start",
     "build:pages": "node --experimental-strip-types scripts/build-pages.mjs",
+    "check:screen": "node --experimental-strip-types scripts/check-screen.mjs .pages/out",
     "featured": "node --experimental-strip-types scripts/update-featured.mjs",
     "sky": "node --experimental-strip-types scripts/sky.mjs",
     "test": "npm run build && node --experimental-strip-types --test tests/*.test.mjs",

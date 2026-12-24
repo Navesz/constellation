@@ -1,5 +1,7 @@
-/** Every word the chart prints, in the two languages it speaks. */
-export type SkyLocale = "pt-BR" | "en";
+import type { Locale } from "./i18n/locale.ts";
+
+/** Every word the chart prints, in the languages of the app. */
+export type SkyLocale = Locale;
 
 type SkyWords = {
   months: readonly string[];

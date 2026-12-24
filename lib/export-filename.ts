@@ -4,7 +4,7 @@ function safeFilenameSegment(value: string) {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "perfil";
+    .replace(/^-+|-+$/g, "") || "profile";
 }
 
 export function constellationExportFilename(

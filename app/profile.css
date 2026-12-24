@@ -1,0 +1,971 @@
+/* Below the sky: the profile as a ledger, from what matters most to where it came from. */
+
+.dashboard > section {
+  scroll-margin-top: 24px;
+}
+
+.section-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 10px clamp(32px, 6vw, 88px);
+  align-items: end;
+  margin: 72px 0 20px;
+}
+
+.section-heading h2,
+.comparison-control h2 {
+  margin: 0;
+  font-size: clamp(1.6rem, 2.8vw, 2.3rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.section-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.section-heading p a {
+  color: var(--signal-dark);
+  text-underline-offset: 3px;
+}
+
+/* How far a number can be trusted: a shape and a text, never the colour alone. */
+
+.trust {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.trust i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.trust-measured i {
+  border-color: #3f7447;
+  background: #3f7447;
+}
+
+.trust-confirmed-minimum i {
+  border-color: var(--signal-dark);
+  background: linear-gradient(90deg, var(--signal-dark) 50%, transparent 50%);
+}
+
+.trust-unavailable i {
+  border-color: var(--signal-dark);
+  border-radius: 0;
+  transform: rotate(45deg) scale(0.86);
+}
+
+.trust-legend {
+  display: none;
+  gap: 5px 18px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+/* Notices */
+
+.data-warning {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.6fr) minmax(0, 1fr);
+  gap: 8px 34px;
+  margin-bottom: 28px;
+  border-left: 4px solid var(--signal);
+  padding: 14px 20px;
+  background: rgba(255, 92, 53, 0.08);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.data-warning ul {
+  margin: 0;
+  padding: 0;
+  color: var(--ink-soft);
+  list-style: none;
+}
+
+.data-warning li + li {
+  margin-top: 6px;
+}
+
+.data-warning.is-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  border-left-width: 2px;
+  border-left-color: var(--line-strong);
+  padding: 2px 14px;
+  background: none;
+  font-size: 0.82rem;
+}
+
+.refresh-warning {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 22px;
+  border: 1px solid var(--line-strong);
+  padding: 12px 16px;
+  background: var(--paper-bright);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+/* Profile, its four numbers and what can be done with them */
+
+.profile-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(16px, 2vw, 26px);
+  align-items: center;
+}
+
+.identity img {
+  width: 88px;
+  height: 88px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+}
+
+.identity h2 {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 6px -0.03em;
+  font-size: clamp(1.7rem, 3.4vw, 2.7rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+
+.identity-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.identity-line a {
+  color: var(--signal-dark);
+  text-underline-offset: 4px;
+}
+
+.identity-line strong {
+  color: var(--ink);
+}
+
+.profile-bio {
+  max-width: 76ch;
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 28px 0 0;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+
+.metric-grid > div {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  padding: 20px 18px 18px;
+  border-left: 1px solid var(--line);
+}
+
+.metric-grid > div:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+
+/* The number is read first; the list keeps its name before it for a screen reader. */
+.metric-grid dd {
+  order: -1;
+  margin: 0 0 10px;
+  font-size: clamp(2.1rem, 4.2vw, 3.5rem);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-grid dd.metric-unavailable {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.metric-grid dt {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.metric-grid dd.metric-source {
+  order: 1;
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metric-source a {
+  color: var(--signal-dark);
+  text-underline-offset: 3px;
+}
+
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 16px 0 0;
+}
+
+.profile-actions > a {
+  color: var(--signal-dark);
+  font-size: 0.88rem;
+  text-underline-offset: 4px;
+}
+
+.profile-exports {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-inline-start: auto;
+}
+
+.profile-exports > span {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.profile-exports > div {
+  display: flex;
+  border: 1px solid var(--line-strong);
+}
+
+.profile-actions button,
+.profile-exports a {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--ink);
+  padding: 0 16px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 0.86rem;
+  text-decoration: none;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.profile-exports button,
+.profile-exports a {
+  border: 0;
+}
+
+.profile-exports > div > * + * {
+  border-inline-start: 1px solid var(--line-strong);
+}
+
+.profile-actions button:hover:not(:disabled),
+.profile-exports a:hover {
+  background: var(--ink);
+  color: var(--paper-bright);
+}
+
+.profile-actions button:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+.profile-share-status {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.profile-share-status.is-unavailable {
+  color: var(--signal-dark);
+}
+
+/* Closest milestone: one quiet line between the numbers and the badges */
+
+.milestone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.42fr);
+  gap: 18px clamp(32px, 6vw, 88px);
+  align-items: end;
+  margin-top: 44px;
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+
+.milestone h2 {
+  margin: 8px 0 6px;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.milestone > div:first-child > p:last-child {
+  max-width: 66ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.milestone-count {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.milestone-count strong {
+  color: var(--ink);
+  font-size: 1.9rem;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+}
+
+.milestone .trust {
+  margin-top: 10px;
+}
+
+/* Achievements: one row each, opened for the rest */
+
+.achievement-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin: 0 0 16px;
+}
+
+.achievement-controls > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.achievement-controls button {
+  min-height: 36px;
+  border: 1px solid var(--line-strong);
+  padding: 0 12px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 0.86rem;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.achievement-controls button span {
+  margin-left: 4px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.achievement-controls button:hover,
+.achievement-controls button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper-bright);
+}
+
+.achievement-controls button:hover span,
+.achievement-controls button[aria-pressed="true"] span {
+  color: var(--acid);
+}
+
+.achievement-controls > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.achievement-list {
+  margin: 0;
+  border-top: 1px solid var(--ink);
+  padding: 0;
+  list-style: none;
+}
+
+.achievement {
+  border-bottom: 1px solid var(--line);
+}
+
+.achievement summary {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.05fr) 18px;
+  grid-template-areas:
+    "glyph name bar trust mark"
+    "glyph status count trust mark";
+  column-gap: clamp(16px, 2.4vw, 32px);
+  align-items: center;
+  padding: 13px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.achievement summary::-webkit-details-marker,
+.history-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.achievement summary::after,
+.history-panel > summary::after {
+  grid-area: mark;
+  justify-self: end;
+  color: var(--muted);
+  content: "+";
+  font-family: var(--mono);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.achievement details[open] > summary::after,
+.history-panel[open] > summary::after {
+  content: "−";
+}
+
+.achievement summary:hover h3 {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.achievement summary:focus-visible,
+.history-panel > summary:focus-visible {
+  outline: 3px solid var(--signal);
+  outline-offset: 3px;
+}
+
+.achievement-glyph {
+  grid-area: glyph;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.is-unlocked .achievement-glyph {
+  border-color: var(--signal);
+  background: var(--signal);
+  color: var(--ink);
+}
+
+.achievement h3 {
+  grid-area: name;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.achievement-status {
+  grid-area: status;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.achievement .progress {
+  grid-area: bar;
+}
+
+.achievement-count {
+  grid-area: count;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.achievement .trust {
+  grid-area: trust;
+}
+
+.achievement-detail {
+  padding: 0 34px 18px calc(34px + clamp(16px, 2.4vw, 32px));
+  line-height: 1.55;
+}
+
+.achievement-detail p {
+  max-width: 78ch;
+  margin: 0;
+}
+
+.achievement-detail .achievement-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.achievement-notes a {
+  color: var(--signal-dark);
+  text-underline-offset: 3px;
+}
+
+.achievement-empty {
+  border-block: 1px solid var(--line);
+  padding: 32px 0;
+}
+
+.achievement-empty p {
+  margin: 4px 0 14px;
+  color: var(--muted);
+}
+
+.achievement-empty button {
+  min-height: 36px;
+  border: 1px solid var(--ink);
+  padding: 0 14px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.86rem;
+}
+
+.progress {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  background: rgba(16, 24, 32, 0.14);
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--signal);
+}
+
+.progress.is-indeterminate {
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(16, 24, 32, 0.22) 0,
+    rgba(16, 24, 32, 0.22) 5px,
+    transparent 5px,
+    transparent 11px
+  );
+}
+
+/* Evidence: one line per request */
+
+.evidence-ledger ol {
+  margin: 0;
+  border-top: 1px solid var(--ink);
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-ledger li {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.55fr) minmax(0, 1fr) minmax(0, 1.25fr) 11.5rem;
+  gap: 4px clamp(16px, 2.4vw, 32px);
+  align-items: baseline;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+  line-height: 1.45;
+}
+
+.evidence-ledger li h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.evidence-result,
+.evidence-method {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.evidence-result {
+  position: relative;
+  padding-left: 18px;
+}
+
+.evidence-method {
+  color: var(--muted);
+}
+
+.evidence-status {
+  position: absolute;
+  top: 0.45em;
+  left: 0;
+}
+
+.evidence-status i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3f7447;
+}
+
+.evidence-ledger li.is-unavailable .evidence-result {
+  color: var(--signal-dark);
+}
+
+.evidence-ledger li.is-unavailable .evidence-status i {
+  border: 2px solid var(--signal-dark);
+  border-radius: 0;
+  background: transparent;
+  transform: rotate(45deg);
+}
+
+.evidence-ledger li a {
+  color: var(--signal-dark);
+  font-size: 0.86rem;
+  text-align: right;
+  text-underline-offset: 3px;
+}
+
+.evidence-subject {
+  margin: 28px 0 10px;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.freshness {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+/* What this browser remembers */
+
+.history-panel {
+  margin-bottom: 72px;
+  border-block: 1px solid var(--ink);
+}
+
+.history-panel > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 18px;
+  grid-template-areas: "title kept mark";
+  gap: 4px 20px;
+  align-items: baseline;
+  padding: 18px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.history-panel > summary h2 {
+  grid-area: title;
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.history-panel > summary span {
+  grid-area: kept;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.history-body {
+  padding: 4px 0 36px;
+}
+
+.history-privacy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 40px;
+  align-items: start;
+}
+
+.recent-orbits {
+  margin-top: 36px;
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+}
+
+.recent-orbits h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.recent-orbits > p {
+  max-width: 78ch;
+  margin: 6px 0 16px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+/* A page that is about to change its language holds its words, not its picture. */
+html[data-translating] main[lang="en"] :is(.site-nav, .sky-side, .docs-page, footer) {
+  visibility: hidden;
+}
+
+@media (prefers-contrast: more) {
+  .progress {
+    height: 8px;
+    border: 2px solid var(--ink);
+  }
+
+  .progress.is-indeterminate {
+    border-style: dashed;
+  }
+
+  .evidence-ledger li.is-unavailable .evidence-status i {
+    border: 2px dashed currentColor;
+  }
+}
+
+@media (forced-colors: active) {
+  .achievement-controls button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  .is-unlocked .achievement-glyph {
+    border: 3px solid Highlight;
+  }
+
+  .progress {
+    height: 8px;
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .progress span {
+    background: Highlight;
+  }
+
+  .progress.is-indeterminate {
+    border-style: dashed;
+    background: Canvas;
+  }
+
+  .trust i,
+  .evidence-status i {
+    border: 2px solid currentColor;
+    background: Canvas;
+  }
+
+  .trust-measured i {
+    background: CanvasText;
+  }
+
+  .evidence-ledger li.is-unavailable .evidence-status i {
+    border-style: dashed;
+  }
+}
+
+@media (max-width: 860px) {
+  .section-heading,
+  .data-warning,
+  .milestone,
+  .history-privacy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .section-heading {
+    margin-top: 56px;
+  }
+
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metric-grid > div {
+    padding: 16px 14px 14px;
+  }
+
+  .metric-grid > div:nth-child(odd) {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .metric-grid > div:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .metric-grid dd {
+    margin-bottom: 6px;
+  }
+
+  .milestone {
+    margin-top: 32px;
+    padding-top: 18px;
+  }
+
+  .trust-legend {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  /* The mark stays next to the number; its text is in the legend and, for a screen reader, here. */
+  .achievement summary {
+    grid-template-columns: 34px minmax(0, max-content) minmax(0, 1fr) 9px;
+    grid-template-areas:
+      "glyph name name mark"
+      "glyph status count trust"
+      "glyph bar bar bar";
+    column-gap: 10px;
+    padding: 12px 0 13px;
+  }
+
+  .achievement summary .progress {
+    margin-top: 7px;
+  }
+
+  .achievement summary::after {
+    align-self: start;
+  }
+
+  .achievement-count {
+    text-align: right;
+  }
+
+  .achievement .trust {
+    align-self: center;
+  }
+
+  .achievement-controls > p,
+  .achievement .trust span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .achievement-detail {
+    padding: 0 0 16px 44px;
+    font-size: 0.94rem;
+  }
+
+  .evidence-ledger li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 14px;
+    padding: 12px 0;
+  }
+
+  .evidence-ledger li h3 {
+    order: 1;
+  }
+
+  .evidence-ledger li a {
+    order: 2;
+  }
+
+  .evidence-result,
+  .evidence-method {
+    order: 3;
+    grid-column: 1 / -1;
+  }
+
+  .evidence-method {
+    order: 4;
+    font-size: 0.84rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .history-panel {
+    margin-bottom: 40px;
+  }
+
+  .history-panel > summary {
+    grid-template-columns: minmax(0, 1fr) 18px;
+    grid-template-areas:
+      "title mark"
+      "kept mark";
+  }
+
+  .identity {
+    align-items: start;
+  }
+
+  .identity img {
+    width: 56px;
+    height: 56px;
+  }
+
+  .metric-grid {
+    margin-top: 20px;
+  }
+
+  .profile-actions > button {
+    flex: 1 1 0;
+  }
+
+  .profile-actions > a {
+    flex-basis: 100%;
+  }
+
+  .profile-exports {
+    width: 100%;
+    margin: 0;
+  }
+
+  .profile-exports > div {
+    flex: 1;
+  }
+
+  .profile-exports > div > * {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+  }
+
+  .achievement-controls button {
+    padding: 0 10px;
+  }
+}

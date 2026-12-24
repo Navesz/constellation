@@ -1,3 +1,6 @@
+import type { Locale } from "./i18n/locale.ts";
+import { wordsFor, type Words } from "./i18n/words.ts";
+
 export type VisibleAchievement = {
   name: string;
   slug: string;
@@ -13,11 +16,10 @@ export const GITHUB_COMMUNITY_ACHIEVEMENT_NOTICE_URL =
 
 export type AchievementEarningStatus = "active" | "historical" | "unknown";
 
+/** What the catalog knows about a badge; what it says about it is in lib/i18n. */
 type AchievementDefinition = {
   name: string;
   slug: string;
-  description: string;
-  nextAction: string;
   thresholds: number[];
   metric?: "mergedPullRequests" | "topRepositoryStars";
   earningStatus: AchievementEarningStatus;
@@ -28,17 +30,25 @@ type CatalogedAchievementDefinition = AchievementDefinition & {
   catalogStatus: "modeled" | "discovered";
 };
 
-export type AchievementProgress = CatalogedAchievementDefinition & {
+/** Everything measured or known about one badge, before any sentence is written. */
+export type AchievementFacts = CatalogedAchievementDefinition & {
   unlocked: boolean;
   tier: number;
   current: number | null;
   nextThreshold: number | null;
-  progressLabel: string;
   badgeStatus: "visible" | "not-visible" | "unavailable";
   measurementKind: "measured" | "confirmed-minimum" | "not-public" | "unavailable";
   currentIsMinimum: boolean;
+};
+
+type AchievementText = {
+  description: string;
+  nextAction: string;
+  progressLabel: string;
   confidenceLabel: string;
 };
+
+export type AchievementProgress = AchievementFacts & AchievementText;
 
 export type AuditSourceAvailability = "available" | "unavailable";
 
@@ -98,8 +108,6 @@ export const achievementDefinitions: AchievementDefinition[] = [
   {
     name: "Quickdraw",
     slug: "quickdraw",
-    description: "Encerrar uma issue ou um pull request em até cinco minutos.",
-    nextAction: "Faça uma triagem real e encerre uma issue resolvida logo após a abertura.",
     thresholds: [1],
     earningStatus: "active",
     documentationUrl: null,
@@ -107,8 +115,6 @@ export const achievementDefinitions: AchievementDefinition[] = [
   {
     name: "Pull Shark",
     slug: "pull-shark",
-    description: "Abrir pull requests que sejam posteriormente mesclados.",
-    nextAction: "Entregue uma melhoria pequena, testada e revisável por pull request.",
     thresholds: [2, 16, 128, 1024],
     metric: "mergedPullRequests",
     earningStatus: "active",
@@ -117,9 +123,6 @@ export const achievementDefinitions: AchievementDefinition[] = [
   {
     name: "Pair Extraordinaire",
     slug: "pair-extraordinaire",
-    description: "Participar como coautor de commits em pull requests mesclados.",
-    nextAction:
-      "Em um PR mesclado, inclua no commit: Co-authored-by: Parceiro <id+login@users.noreply.github.com> — só com contribuição real.",
     thresholds: [1, 10, 24, 48],
     earningStatus: "active",
     documentationUrl: null,
@@ -127,8 +130,6 @@ export const achievementDefinitions: AchievementDefinition[] = [
   {
     name: "Galaxy Brain",
     slug: "galaxy-brain",
-    description: "Ter respostas aceitas em perguntas do GitHub Discussions.",
-    nextAction: "Responda perguntas reais em Discussions de projetos onde você conhece o contexto; a Community oficial não concede mais conquistas para conter spam.",
     thresholds: [2, 8, 16, 32],
     earningStatus: "active",
     documentationUrl: GITHUB_COMMUNITY_ACHIEVEMENT_NOTICE_URL,
@@ -136,8 +137,6 @@ export const achievementDefinitions: AchievementDefinition[] = [
   {
     name: "Starstruck",
     slug: "starstruck",
-    description: "Criar um repositório que receba estrelas de outros usuários.",
-    nextAction: "Resolva um problema concreto, documente bem e compartilhe o projeto com a comunidade certa.",
     thresholds: [16, 128, 512, 4096],
     metric: "topRepositoryStars",
     earningStatus: "active",
@@ -146,8 +145,6 @@ export const achievementDefinitions: AchievementDefinition[] = [
   {
     name: "YOLO",
     slug: "yolo",
-    description: "Mesclar um pull request sem revisão de código.",
-    nextAction: "Use apenas em uma mudança segura e bem testada de um projeto sob seu controle.",
     thresholds: [1],
     earningStatus: "active",
     documentationUrl: null,
@@ -155,8 +152,6 @@ export const achievementDefinitions: AchievementDefinition[] = [
   {
     name: "Public Sponsor",
     slug: "public-sponsor",
-    description: "Patrocinar publicamente um mantenedor pelo GitHub Sponsors.",
-    nextAction: "Escolha conscientemente um projeto que você usa e confirme o pagamento no GitHub.",
     thresholds: [1],
     earningStatus: "active",
     documentationUrl: null,
@@ -164,8 +159,6 @@ export const achievementDefinitions: AchievementDefinition[] = [
   {
     name: "Mars 2020 Contributor",
     slug: "mars-2020-contributor",
-    description: "Reconhece contribuições incluídas nas versões de projetos open source usadas pelo helicóptero Ingenuity na missão Mars 2020.",
-    nextAction: "Evento histórico encerrado: o selo reconhece contribuições feitas às versões qualificadas pela NASA e pelo JPL.",
     thresholds: [1],
     earningStatus: "historical",
     documentationUrl: "https://docs.github.com/en/account-and-profile/reference/profile-reference#list-of-qualifying-repositories-for-mars-2020-helicopter-contributor-achievement",
@@ -173,35 +166,26 @@ export const achievementDefinitions: AchievementDefinition[] = [
   {
     name: "Arctic Code Vault Contributor",
     slug: "arctic-code-vault-contributor",
-    description: "Reconhece contribuições preservadas no snapshot de 2 de fevereiro de 2020 do GitHub Archive Program.",
-    nextAction: "Evento histórico encerrado: o snapshot do Arctic Code Vault não recebe novas contribuições.",
     thresholds: [1],
     earningStatus: "historical",
     documentationUrl: "https://archiveprogram.github.com/arctic-vault/",
   },
 ];
 
-const countFormatter = new Intl.NumberFormat("pt-BR");
-
-/** The one way a count is written, so a card never disagrees with the metric above it. */
-export function formatCount(value: number) {
-  return countFormatter.format(value);
-}
-
 export function achievementCriteriaLabel(
   achievement: Pick<AchievementProgress, "catalogStatus" | "earningStatus" | "documentationUrl">,
+  locale: Locale,
 ) {
-  if (achievement.catalogStatus === "discovered") return "critério ainda não catalogado";
-  if (achievement.earningStatus === "historical" && achievement.documentationUrl) {
-    return "evento histórico com contexto oficial";
-  }
-  return "critério catalogado; recurso do GitHub em prévia pública";
+  const { criteria } = wordsFor(locale).achievements;
+  if (achievement.catalogStatus === "discovered") return criteria.discovered;
+  if (achievement.earningStatus === "historical" && achievement.documentationUrl) return criteria.historical;
+  return criteria.cataloged;
 }
 
 /**
  * GitHub's badge can trail the count measured now. A measured count at or past
  * the next level is not progress towards that level, so it never becomes
- * "40 de 16": the reading says what was counted and which level the badge shows.
+ * "40 of 16": the reading says what was counted and which level the badge shows.
  */
 export function badgeTrailsCount(
   achievement: Pick<AchievementProgress, "unlocked" | "tier" | "current" | "thresholds">,
@@ -215,15 +199,63 @@ export function badgeTrailsCount(
   );
 }
 
-export function achievementMilestoneLabel(achievement: AchievementProgress) {
-  if (achievement.earningStatus === "historical") return "Evento encerrado";
+export function achievementMilestoneLabel(achievement: AchievementFacts, locale: Locale) {
+  const { milestone } = wordsFor(locale).achievements;
+  if (achievement.earningStatus === "historical") return milestone.closed;
   if (badgeTrailsCount(achievement)) {
-    return `Nível ${achievement.tier + 1}: a partir de ${formatCount(achievement.thresholds[achievement.tier])}`;
+    return milestone.levelFrom(achievement.tier + 1, achievement.thresholds[achievement.tier]);
   }
-  if (achievement.nextThreshold) return `Próximo: ${formatCount(achievement.nextThreshold)}`;
-  if (achievement.catalogStatus === "discovered") return "Critério não publicado";
-  if (achievement.badgeStatus === "unavailable") return "Aguardando fonte";
-  return achievement.unlocked ? "Concluída" : "Sem marco";
+  if (achievement.nextThreshold) return milestone.next(achievement.nextThreshold);
+  if (achievement.catalogStatus === "discovered") return milestone.unpublished;
+  if (achievement.badgeStatus === "unavailable") return milestone.waiting;
+  return achievement.unlocked ? milestone.complete : milestone.none;
+}
+
+function confidenceLabel(facts: AchievementFacts, { confidence }: Words["achievements"]) {
+  if (facts.earningStatus === "historical") {
+    if (facts.measurementKind === "unavailable") return confidence.unavailable;
+    return facts.unlocked ? confidence.historicalVisible : confidence.historicalClosed;
+  }
+  if (facts.catalogStatus === "discovered") return confidence.discovered;
+  if (facts.measurementKind === "confirmed-minimum") return confidence.minimum;
+  if (facts.measurementKind === "measured") return confidence.measured;
+  if (facts.measurementKind === "unavailable") return confidence.unavailable;
+  return facts.unlocked ? confidence.privateCounter : confidence.notPublic;
+}
+
+function progressLabel(facts: AchievementFacts, { progress }: Words["achievements"]) {
+  const { current, nextThreshold, tier, unlocked } = facts;
+  if (facts.earningStatus === "historical") {
+    if (facts.measurementKind === "unavailable") return progress.unavailable;
+    return unlocked ? progress.historicalVisible : progress.historicalClosed;
+  }
+  if (facts.catalogStatus === "discovered") return progress.discovered;
+  if (facts.measurementKind === "unavailable") return progress.unavailable;
+  if (facts.measurementKind === "not-public" || current === null) {
+    return unlocked ? progress.privateCounter : progress.notPublic;
+  }
+  if (badgeTrailsCount(facts)) return progress.trails(current, tier);
+  if (nextThreshold) {
+    return facts.currentIsMinimum
+      ? progress.atLeastTowards(current, nextThreshold)
+      : progress.towards(current, nextThreshold);
+  }
+  if (unlocked) return progress.complete;
+  return facts.measurementKind === "measured" && current > 0 ? progress.unconfirmed(current) : progress.none;
+}
+
+/**
+ * The sentences about a badge. They follow from the facts alone, so an audit that
+ * was read, stored or exported in one language can be said again in another.
+ */
+export function describeAchievement(facts: AchievementFacts, locale: Locale): AchievementText {
+  const words = wordsFor(locale).achievements;
+  const known = facts.catalogStatus === "modeled" && Object.hasOwn(words.catalog, facts.slug);
+  return {
+    ...(known ? words.catalog[facts.slug as keyof typeof words.catalog] : words.uncataloged),
+    progressLabel: progressLabel(facts, words),
+    confidenceLabel: confidenceLabel(facts, words),
+  };
 }
 
 /** Whole percent towards the next level, rounded down: 100 would mean reached. */
@@ -234,7 +266,7 @@ export function milestonePercent(achievement: ActionableAchievement) {
 export function buildAchievementProgress(
   visibleAchievements: VisibleAchievement[],
   metrics: { mergedPullRequests?: number; topRepositoryStars?: number },
-  options: { achievementScanAvailable?: boolean } = {},
+  options: { achievementScanAvailable?: boolean; locale: Locale },
 ): AchievementProgress[] {
   const visibleBySlug = new Map(visibleAchievements.map((item) => [item.slug, item]));
   const achievementScanAvailable = options.achievementScanAvailable ?? true;
@@ -249,9 +281,6 @@ export function buildAchievementProgress(
       .map((achievement) => ({
         name: achievement.name,
         slug: achievement.slug,
-        description:
-          "Conquista exibida publicamente no perfil, ainda sem critérios estáveis catalogados pelo Constellation.",
-        nextAction: "Abra o selo no GitHub para consultar os eventos públicos associados.",
         thresholds: [],
         earningStatus: "unknown" as const,
         documentationUrl: null,
@@ -302,61 +331,17 @@ export function buildAchievementProgress(
         : !achievementScanAvailable
           ? "unavailable"
         : "not-public";
-    const confidenceLabel =
-      definition.earningStatus === "historical"
-        ? measurementKind === "unavailable"
-          ? "fonte temporariamente indisponível"
-          : unlocked
-            ? "reconhecimento histórico confirmado pelo selo"
-            : "evento encerrado; selo não visível"
-      : definition.catalogStatus === "discovered"
-        ? "selo público detectado; critérios não catalogados"
-        : measurementKind === "confirmed-minimum"
-          ? "mínimo confirmado pelo selo"
-          : measurementKind === "measured"
-            ? "medido com dados públicos"
-            : measurementKind === "unavailable"
-              ? "fonte temporariamente indisponível"
-              : unlocked
-                ? "desbloqueio confirmado; contador privado"
-                : "contador não é público";
-    const progressLabel =
-      definition.earningStatus === "historical"
-        ? measurementKind === "unavailable"
-          ? "estado temporariamente indisponível"
-          : unlocked
-            ? "reconhecimento histórico confirmado"
-            : "evento histórico encerrado"
-      : definition.catalogStatus === "discovered"
-        ? "selo público detectado"
-        : measurementKind === "unavailable"
-          ? "estado temporariamente indisponível"
-          : measurementKind === "not-public"
-            ? unlocked
-              ? "desbloqueio visível; contador privado"
-              : "progresso não público"
-            : trailsCount && current !== null
-              ? `${formatCount(current)} medidos; selo ainda no nível ${tier}`
-            : nextThreshold && current !== null
-              ? `${currentIsMinimum ? "pelo menos " : ""}${formatCount(current)} de ${formatCount(nextThreshold)}`
-              : unlocked
-                ? "marco concluído"
-                : measuredCurrent !== undefined && current !== null && current > 0
-                  ? `${formatCount(current)} medidos; selo não confirmado`
-                  : "sem marco público";
-
-    return {
+    const facts: AchievementFacts = {
       ...definition,
       unlocked,
       tier,
       current,
       nextThreshold,
-      progressLabel,
       badgeStatus,
       measurementKind,
       currentIsMinimum,
-      confidenceLabel,
     };
+    return { ...facts, ...describeAchievement(facts, options.locale) };
   });
 }
 

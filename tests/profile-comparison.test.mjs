@@ -2,11 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildProfileComparisonPath,
-  compareProfiles,
-  comparisonAchievementLabel,
+  compareProfiles as compareProfilesIn,
+  comparisonAchievementLabel as comparisonAchievementLabelIn,
   profileComparisonCsvFilename,
-  serializeProfileComparisonCsv,
+  serializeProfileComparisonCsv as serializeProfileComparisonCsvIn,
 } from "../lib/profile-comparison.ts";
+
+// These assertions are the Portuguese of before the English version, unchanged.
+const compareProfiles = (primary, secondary) => compareProfilesIn(primary, secondary, "pt-BR");
+const comparisonAchievementLabel = (state) => comparisonAchievementLabelIn(state, "pt-BR");
+const serializeProfileComparisonCsv = (primary, secondary, comparison) =>
+  serializeProfileComparisonCsvIn(primary, secondary, comparison, "pt-BR");
 
 function achievement(slug, unlocked, overrides = {}) {
   return {
@@ -47,11 +53,11 @@ test("builds an ordered comparison route and rejects ambiguous pairs", () => {
   );
   assert.throws(
     () => buildProfileComparisonPath("octocat", "OCTOCAT"),
-    /dois logins válidos e diferentes/,
+    /two valid, different logins/,
   );
   assert.throws(
     () => buildProfileComparisonPath("-invalid", "hubot"),
-    /dois logins válidos e diferentes/,
+    /two valid, different logins/,
   );
 });
 
@@ -214,6 +220,6 @@ test("exports metrics and achievement states as a spreadsheet-safe comparison", 
   );
   assert.equal(
     profileComparisonCsvFilename("???", "hubot", "invalid"),
-    "constellation-comparison-perfil-vs-hubot-export.csv",
+    "constellation-comparison-profile-vs-hubot-export.csv",
   );
 });

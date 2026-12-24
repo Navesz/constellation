@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { LANGUAGE_BOOT_SCRIPT } from "@/lib/i18n/boot";
+import { DEFAULT_LOCALE } from "@/lib/i18n/locale";
 import { siteOriginForMetadata } from "@/lib/request-origin";
 import "./globals.css";
+import "./profile.css";
 import "./sky.css";
 
 const geistSans = Geist({
@@ -16,7 +19,7 @@ const geistMono = Geist_Mono({
 
 const title = "Constellation — GitHub Profile Observatory";
 const description =
-  "O mapa do céu de qualquer perfil do GitHub: cada repositório público é uma estrela.";
+  "The sky map of any GitHub profile: every public repository is a star.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteOrigin = await siteOriginForMetadata();
@@ -44,7 +47,15 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     // The variables sit on <html> because :root builds --mono from them.
-    <html lang="pt-BR" className={`${geistSans.variable} ${geistMono.variable}`}>
+    // The script below may already have changed the language when React arrives.
+    <html
+      lang={DEFAULT_LOCALE}
+      className={`${geistSans.variable} ${geistMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: LANGUAGE_BOOT_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );

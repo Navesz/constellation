@@ -1,6 +1,8 @@
 import { AUDIT_SCHEMA_VERSION } from "@/lib/achievements";
 import { GITHUB_API_HEADERS, auditFailure, auditProfile } from "@/lib/github-audit";
 import { normalizeGitHubLogin, parseVisibleAchievements } from "@/lib/github-profile";
+import { LANGUAGE_PARAMETER, chooseLocale } from "@/lib/i18n/locale";
+import { wordsFor } from "@/lib/i18n/words";
 import { PUBLIC_API_LINK_HEADER } from "@/lib/openapi";
 import {
   hasSupportedAuditQueryParameters,
@@ -60,14 +62,16 @@ export function HEAD() {
 
 export async function GET(request: Request) {
   const searchParams = new URL(request.url).searchParams;
+  const locale = chooseLocale([searchParams.get(LANGUAGE_PARAMETER)]);
+  const words = wordsFor(locale);
   if (!hasSupportedAuditQueryParameters(searchParams)) {
-    return auditError({ error: "Parâmetros de consulta inválidos." }, 400);
+    return auditError({ error: words.failures.invalidQuery }, 400);
   }
 
   const refreshToken = searchParams.get("refresh");
   if (refreshToken !== null && !isValidAuditRefreshToken(refreshToken)) {
     return auditError(
-      { error: "Parâmetro de atualização expirado ou inválido. Tente novamente." },
+      { error: words.failures.expiredRefresh },
       400,
     );
   }
@@ -75,11 +79,12 @@ export async function GET(request: Request) {
   const login = normalizeGitHubLogin(searchParams.get("login"));
 
   if (!login) {
-    return auditError({ error: "Informe um usuário válido do GitHub." }, 400);
+    return auditError({ error: words.failures.invalidLogin }, 400);
   }
 
   try {
     const audit = await auditProfile(login, {
+      locale,
       readAchievements: readProfileBadges,
       headers: { ...GITHUB_API_HEADERS, "User-Agent": USER_AGENT },
     });
@@ -97,8 +102,9 @@ export async function GET(request: Request) {
       },
     );
   } catch (error) {
-    const { status, ...body } = auditFailure(error);
-    const retryAfter = body.retryAt ? githubRetryAfterHeader(body.retryAt) : null;
+    const { status, say, retryAt } = auditFailure(error);
+    const retryAfter = retryAt ? githubRetryAfterHeader(retryAt) : null;
+    const body = { error: say(words), ...(retryAt ? { retryAt } : {}) };
     return auditError(body, status, retryAfter ? { "Retry-After": retryAfter } : undefined);
   }
 }

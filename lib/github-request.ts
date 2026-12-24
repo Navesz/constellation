@@ -1,3 +1,6 @@
+import type { Locale } from "./i18n/locale.ts";
+import { wordsFor, type Say } from "./i18n/words.ts";
+
 export const GITHUB_REQUEST_TIMEOUT_MS = 8_000;
 
 export type GitHubFailureReason =
@@ -13,12 +16,12 @@ export class GitHubRequestError extends Error {
   status: number | null;
   retryAt: string | null;
   /** Says more than the reason alone when the cause is known. */
-  detail: string | null;
+  detail: Say | null;
 
   constructor(
     reason: GitHubFailureReason,
     status: number | null = null,
-    options?: ErrorOptions & { retryAt?: string | null; detail?: string },
+    options?: ErrorOptions & { retryAt?: string | null; detail?: Say },
   ) {
     super(`GITHUB_${reason.toUpperCase().replace("-", "_")}`, options);
     this.name = "GitHubRequestError";
@@ -88,19 +91,11 @@ export function githubRetryAfterHeader(value: string) {
   return date.toUTCString();
 }
 
-export function githubFailureDiagnostic(error: unknown) {
+export function githubFailureDiagnostic(error: unknown, locale: Locale) {
+  const words = wordsFor(locale);
   const reason = error instanceof GitHubRequestError ? error.reason : "network";
-  const messages: Record<GitHubFailureReason, string> = {
-    timeout: `tempo limite de ${GITHUB_REQUEST_TIMEOUT_MS / 1_000} segundos excedido`,
-    "rate-limit": "limite temporário de consultas do GitHub",
-    "not-found": "fonte pública não encontrada",
-    "upstream-error": "GitHub respondeu com erro",
-    "invalid-response": "GitHub retornou uma resposta inválida",
-    network: "falha de rede ao consultar o GitHub",
-  };
-
   const detail = error instanceof GitHubRequestError ? error.detail : null;
-  const diagnostic = { reason, message: detail ?? messages[reason] };
+  const diagnostic = { reason, message: detail?.(words) ?? words.diagnostics[reason] };
   return error instanceof GitHubRequestError && error.retryAt
     ? { ...diagnostic, retryAt: error.retryAt }
     : diagnostic;

@@ -64,6 +64,7 @@ test("builds a portable report with public signals, repository, achievements and
   const markdown = buildAuditMarkdown({
     audit: audit(),
     shareUrl: "https://example.test/?login=octocat",
+    locale: "pt-BR",
   });
 
   assert.match(markdown, /^# Constellation — @octocat/m);
@@ -108,6 +109,7 @@ test("preserves unavailable and private progress instead of inventing zeroes", (
       warnings: ["A busca de PRs | falhou temporariamente."],
     }),
     shareUrl: "https://example.test/?login=octocat",
+    locale: "pt-BR",
   });
 
   assert.match(markdown, /\| Conquistas visíveis \| indisponível \|/);
@@ -129,6 +131,7 @@ test("does not recommend a level that the measured count has already passed", ()
       })],
     }),
     shareUrl: "https://example.test/?login=octocat",
+    locale: "pt-BR",
   });
 
   assert.match(markdown, /visível · nível 1 · 40 medidos; selo ainda no nível 1/);
@@ -151,6 +154,7 @@ test("identifies historical achievements and links their official context", () =
       })],
     }),
     shareUrl: "https://example.test/?login=octocat",
+    locale: "pt-BR",
   });
 
   assert.match(markdown, /\*\*Mars 2020 Contributor\*\* — histórica · visível/);
@@ -175,6 +179,7 @@ test("includes an honest comparison and omits deltas for unavailable signals", (
       warnings: ["A busca de PRs falhou."],
     }),
     shareUrl: "https://example.test/?login=octocat&compare=hubot",
+    locale: "pt-BR",
   });
 
   assert.match(markdown, /## Comparação com @hubot/);
@@ -192,13 +197,14 @@ test("includes an honest comparison and omits deltas for unavailable signals", (
 
 test("creates stable, sanitized report filenames", () => {
   assert.equal(auditReportFilename("Octo_Cat", "Hub Bot"), "constellation-octo-cat-vs-hub-bot.md");
-  assert.equal(auditReportFilename("***"), "constellation-perfil.md");
+  assert.equal(auditReportFilename("***"), "constellation-profile.md");
 });
 
 test("makes catalog provenance and preview status explicit", () => {
   const markdown = buildAuditMarkdown({
     audit: audit(),
     shareUrl: "https://example.test/?login=octocat",
+    locale: "pt-BR",
   });
 
   assert.match(markdown, /Catálogo revisto em 2026-07-31/);

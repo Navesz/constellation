@@ -7,7 +7,7 @@ import {
 
 test("builds honest share copy for one profile and a comparison", () => {
   assert.deepEqual(
-    buildAuditSharePayload("octocat", null, "https://example.test/?login=octocat"),
+    buildAuditSharePayload("octocat", null, "https://example.test/?login=octocat", "pt-BR"),
     {
       title: "Constellation — @octocat",
       text: "Veja a auditoria de sinais públicos de @octocat no Constellation.",
@@ -19,6 +19,7 @@ test("builds honest share copy for one profile and a comparison", () => {
       "octocat",
       "hubot",
       "https://example.test/?login=octocat&compare=hubot",
+      "pt-BR",
     ),
     {
       title: "Constellation — @octocat × @hubot",
@@ -29,7 +30,7 @@ test("builds honest share copy for one profile and a comparison", () => {
 });
 
 test("prefers the native share sheet with the complete payload", async () => {
-  const payload = buildAuditSharePayload("octocat", null, "https://example.test/?login=octocat");
+  const payload = buildAuditSharePayload("octocat", null, "https://example.test/?login=octocat", "pt-BR");
   let received;
   let copied = false;
 
@@ -50,7 +51,7 @@ test("prefers the native share sheet with the complete payload", async () => {
 });
 
 test("copies only the canonical URL when native sharing is unavailable or fails", async () => {
-  const payload = buildAuditSharePayload("octocat", null, "https://example.test/?login=octocat");
+  const payload = buildAuditSharePayload("octocat", null, "https://example.test/?login=octocat", "pt-BR");
   const copied = [];
   const clipboard = {
     writeText: async (value) => copied.push(value),
@@ -67,7 +68,7 @@ test("copies only the canonical URL when native sharing is unavailable or fails"
 });
 
 test("distinguishes a user cancellation from an unavailable share path", async () => {
-  const payload = buildAuditSharePayload("octocat", null, "https://example.test/?login=octocat");
+  const payload = buildAuditSharePayload("octocat", null, "https://example.test/?login=octocat", "pt-BR");
   let clipboardCalled = false;
 
   assert.equal(await shareAudit(payload, {

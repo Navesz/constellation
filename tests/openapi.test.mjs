@@ -72,6 +72,10 @@ test("describes every public GET route and the versioned audit payload", () => {
   assert.equal(login?.schema.maxLength, 39);
   assert.equal(refresh?.required, false);
   assert.equal(refresh?.schema.pattern, "^[0-9a-z]+$");
+  const language = operation.parameters.find((parameter) => parameter.name === "lang");
+  assert.equal(language?.required, false);
+  assert.deepEqual(language?.schema.enum, ["en", "pt"]);
+  assert.equal(language?.schema.default, "en");
   assert.equal(
     operation.responses["200"].content["application/json"].schema.$ref,
     `${PUBLIC_SITE_URL}${AUDIT_SCHEMA_PATH}`,

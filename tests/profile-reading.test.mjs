@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isAuditResponse } from "../lib/audit-contract.ts";
+import { auditFailureMessage, isAuditResponse } from "../lib/audit-contract.ts";
+import { localizeAudit } from "../lib/audit-language.ts";
 import { buildAuditMarkdown } from "../lib/audit-report.ts";
 import { isPartialAudit } from "../lib/github-audit.ts";
+import { wordsFor } from "../lib/i18n/words.ts";
 import {
-  BADGES_NEED_A_SERVER,
   readAudit,
   readFeaturedProfile,
   readSky,
   skyFailureMessage,
 } from "../lib/profile-reading.ts";
 import { SESSION_CACHE_MS, readSessionCache, writeSessionCache } from "../lib/session-cache.ts";
+
+const failed = () => "failed";
+const [english, portuguese] = [wordsFor("en"), wordsFor("pt-BR")];
+const rejection = (promise) => promise.then(() => assert.fail("must fail"), (error) => error);
 
 const user = (login) => ({
   login,
@@ -72,7 +77,7 @@ function memory() {
 
 test("audits a profile from a static page without asking for the HTML of GitHub", async () => {
   const { fetcher, requested } = network();
-  const audit = await readAudit("octocat", "failed", { fetcher, store: null, kind: "pages" });
+  const audit = await readAudit("octocat", failed, { fetcher, store: null, kind: "pages" });
 
   assert.ok(isAuditResponse(audit));
   assert.equal(audit.metrics.mergedPullRequests, 17);
@@ -82,58 +87,77 @@ test("audits a profile from a static page without asking for the HTML of GitHub"
 
 test("says that badges are unavailable on a static page, never zero", async () => {
   const { fetcher } = network();
-  const audit = await readAudit("octocat", "failed", { fetcher, store: null, kind: "pages" });
+  const audit = await readAudit("octocat", failed, { fetcher, store: null, kind: "pages" });
 
   assert.equal(audit.sources.achievements, "unavailable");
   assert.equal(audit.visibleAchievementCount, null);
-  assert.deepEqual(audit.sourceDiagnostics.achievements, { reason: "network", message: BADGES_NEED_A_SERVER });
+  assert.deepEqual(audit.sourceDiagnostics.achievements, { reason: "network", message: english.diagnostics.badgesNeedAServer });
   assert.ok(audit.achievements.every(({ badgeStatus }) => badgeStatus === "unavailable"));
-  assert.ok(audit.warnings.some((warning) => warning.includes(BADGES_NEED_A_SERVER)));
+  assert.ok(audit.warnings.some((warning) => warning.includes(english.diagnostics.badgesNeedAServer)));
   assert.ok(isPartialAudit(audit));
 });
 
 test("uses the stored badges of an example profile and says when they were read", async () => {
   const { fetcher, requested } = network({ stored: featured("2026-12-24T03:04:05.000Z") });
-  const audit = await readAudit("ANTFU", "failed", { fetcher, store: null, kind: "pages" });
+  const audit = await readAudit("ANTFU", failed, { fetcher, store: null, kind: "pages" });
 
   assert.ok(isAuditResponse(audit));
   assert.equal(requested[0], "/featured/antfu.json");
   assert.equal(audit.visibleAchievementCount, 1);
   assert.equal(isPartialAudit(audit), false);
   assert.deepEqual(audit.warnings, [
-    "Selos lidos em 2026-12-24 03:04:05 UTC. Os outros números são desta leitura.",
+    "Badges read on 2026-12-24 03:04:05 UTC. The other numbers are from this reading.",
   ]);
-  // The note travels with the files a person downloads.
-  const report = buildAuditMarkdown({ audit, shareUrl: "https://navesz.github.io/constellation/?login=antfu" });
-  assert.match(report, /Selos lidos em 2026-12-24/);
+  // The note travels with the files a person downloads, in the language of the page.
+  const report = buildAuditMarkdown({
+    audit: localizeAudit(audit, "pt-BR"),
+    shareUrl: "https://navesz.github.io/constellation/?login=antfu",
+    locale: "pt-BR",
+  });
+  assert.match(report, /Selos lidos em 2026-12-24 03:04:05 UTC\. Os outros números são desta leitura\./);
+  assert.doesNotMatch(report, /Badges read/);
 });
 
 test("asks the API of the deployment when there is one", async () => {
   const requested = [];
   const fetcher = async (url) => {
     requested.push(url);
-    return Response.json({ error: "Perfil não encontrado no GitHub." }, { status: 404 });
+    return Response.json({ error: english.failures.notFound }, { status: 404 });
   };
-  await assert.rejects(
-    readAudit("octocat", "failed", { fetcher, store: null, kind: "server", refresh: "abc" }),
-    /Perfil não encontrado no GitHub\./,
+  const error = await rejection(
+    readAudit("octocat", failed, { fetcher, store: null, kind: "server", refresh: "abc" }),
   );
+  assert.equal(auditFailureMessage(error, failed)(portuguese), "Perfil não encontrado no GitHub.");
   assert.deepEqual(requested, ["/api/audit?login=octocat&refresh=abc"]);
+});
+
+test("tells a lost connection apart from a request that was given up", async () => {
+  const offline = async () => { throw new TypeError("Failed to fetch"); };
+  const error = await rejection(readAudit("octocat", failed, { fetcher: offline, store: null, kind: "server" }));
+  assert.equal(auditFailureMessage(error, failed)(english), english.failures.network);
+
+  const controller = new AbortController();
+  controller.abort();
+  const aborted = async () => { throw controller.signal.reason; };
+  const reason = await rejection(readAudit("octocat", failed, {
+    fetcher: aborted, store: null, kind: "server", signal: controller.signal,
+  }));
+  assert.equal(reason.name, "AbortError");
 });
 
 test("reuses a reading for a few minutes and reads again when asked", async () => {
   const { fetcher, requested } = network();
   const store = memory();
   const options = { fetcher, store, kind: "pages" };
-  await readAudit("octocat", "failed", options);
+  await readAudit("octocat", failed, options);
   await readSky("octocat", options);
   const first = requested.length;
 
-  await readAudit("Octocat", "failed", options);
+  await readAudit("Octocat", failed, options);
   await readSky("Octocat", options);
   assert.equal(requested.length, first);
 
-  await readAudit("octocat", "failed", { ...options, refresh: "token" });
+  await readAudit("octocat", failed, { ...options, refresh: "token" });
   await readSky("octocat", { ...options, refresh: "token" });
   assert.ok(requested.length > first);
 });
@@ -176,15 +200,28 @@ test("asks GitHub when the stored reading of an example is old, and falls back t
 
 test("explains a spent quota with the time it returns", async () => {
   const { fetcher } = network({ limited: true });
-  const failure = await readSky("octocat", { fetcher, store: null }).catch((error) => error);
+  const say = skyFailureMessage(await rejection(readSky("octocat", { fetcher, store: null })));
+  assert.equal(say(portuguese), "O GitHub limitou as consultas anônimas desta rede até 2040-01-01 00:00:00 UTC.");
+  assert.equal(say(english), "GitHub limited anonymous requests from this network until 2040-01-01 00:00:00 UTC.");
+
+  const audit = await rejection(readAudit("octocat", failed, { fetcher, store: null, kind: "pages" }));
   assert.equal(
-    skyFailureMessage(failure),
-    "O GitHub limitou as consultas anônimas desta rede até 2040-01-01 00:00:00 UTC.",
+    auditFailureMessage(audit, failed)(portuguese),
+    "O GitHub limitou novas consultas. Tente novamente após 2040-01-01 00:00:00 UTC.",
   );
-  await assert.rejects(
-    readAudit("octocat", "failed", { fetcher, store: null, kind: "pages" }),
-    /O GitHub limitou novas consultas\. Tente novamente após 2040-01-01 00:00:00 UTC\./,
-  );
+});
+
+test("names what stopped the chart in both languages", async () => {
+  const missing = await rejection(readSky("octocat", {
+    fetcher: async () => new Response("", { status: 404 }), store: null,
+  }));
+  assert.equal(skyFailureMessage(missing)(english), "This user does not exist on GitHub.");
+  assert.equal(skyFailureMessage(missing)(portuguese), "Esse usuário não existe no GitHub.");
+  const broken = await rejection(readSky("octocat", {
+    fetcher: async () => new Response("", { status: 503 }), store: null,
+  }));
+  assert.equal(skyFailureMessage(broken)(english), "The repositories could not be read: GitHub answered with an error.");
+  assert.equal(skyFailureMessage(broken)(portuguese), "Não foi possível ler os repositórios: GitHub respondeu com erro.");
 });
 
 test("ignores a stored reading that is missing or damaged", async () => {

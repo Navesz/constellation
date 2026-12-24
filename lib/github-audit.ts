@@ -4,6 +4,8 @@ import {
   type AuditResponse,
 } from "./achievements.ts";
 import type { ParsedAchievement } from "./github-profile.ts";
+import type { Locale } from "./i18n/locale.ts";
+import { wordsFor, type Say, type Words } from "./i18n/words.ts";
 import {
   GitHubRequestError,
   fetchGitHubWithTimeout,
@@ -42,24 +44,33 @@ type GitHubRepositorySearch = {
 };
 
 export type AuditProfileOptions = {
+  /** The language of the sentences inside the audit. */
+  locale: Locale;
   /** Badges come from a page, not from the API, so each deployment brings its own reader. */
   readAchievements: (login: string) => Promise<ParsedAchievement[]>;
   /** Said next to the result when the sources were not all read at the same time. */
-  notes?: string[];
+  notes?: Say[];
   headers?: Record<string, string>;
   fetcher?: typeof fetch;
   now?: () => Date;
 };
 
-function warningWithDiagnostic(message: string, diagnostic: ReturnType<typeof githubFailureDiagnostic>) {
-  const retryLabel = "retryAt" in diagnostic ? formatGitHubRetryAt(diagnostic.retryAt) : null;
-  return `${message} Motivo: ${diagnostic.message}.${retryLabel ? ` Tente novamente após ${retryLabel}.` : ""}`;
+/** One sentence per missing source, in the order the page reads them. */
+export function sourceWarnings(diagnostics: AuditResponse["sourceDiagnostics"], { warnings }: Words) {
+  return (["repositories", "mergedPullRequests", "achievements"] as const).flatMap((source) => {
+    const diagnostic = diagnostics[source];
+    if (!diagnostic) return [];
+    const reason = warnings.because(warnings[source], diagnostic.message);
+    const retryLabel = diagnostic.retryAt ? formatGitHubRetryAt(diagnostic.retryAt) : null;
+    return retryLabel ? [warnings.retryAfter(reason, retryLabel)] : [reason];
+  });
 }
 
 /** Reads one public profile. Only the profile itself is required; the other sources may fail alone. */
 export async function auditProfile(
   login: string,
   {
+    locale,
     readAchievements,
     notes = [],
     headers = GITHUB_API_HEADERS,
@@ -94,35 +105,19 @@ export async function auditProfile(
   const mergedSearch = mergedSearchResult.status === "fulfilled" ? mergedSearchResult.value : null;
   const visibleAchievements = achievementsResult.status === "fulfilled" ? achievementsResult.value : null;
   const repositoryDiagnostic = repositorySearchResult.status === "rejected"
-    ? githubFailureDiagnostic(repositorySearchResult.reason)
+    ? githubFailureDiagnostic(repositorySearchResult.reason, locale)
     : null;
   const mergedPullRequestDiagnostic = mergedSearchResult.status === "rejected"
-    ? githubFailureDiagnostic(mergedSearchResult.reason)
+    ? githubFailureDiagnostic(mergedSearchResult.reason, locale)
     : null;
   const achievementDiagnostic = achievementsResult.status === "rejected"
-    ? githubFailureDiagnostic(achievementsResult.reason)
+    ? githubFailureDiagnostic(achievementsResult.reason, locale)
     : null;
-  const warnings: string[] = [];
-
-  if (repositoryDiagnostic) {
-    warnings.push(warningWithDiagnostic(
-      "Os repositórios não responderam; estrelas e projeto principal ficaram indisponíveis.",
-      repositoryDiagnostic,
-    ));
-  }
-  if (mergedPullRequestDiagnostic) {
-    warnings.push(warningWithDiagnostic(
-      "A busca de pull requests não respondeu; esse contador ficou indisponível.",
-      mergedPullRequestDiagnostic,
-    ));
-  }
-  if (achievementDiagnostic) {
-    warnings.push(warningWithDiagnostic(
-      "Os selos públicos não responderam; o estado das conquistas pode estar incompleto.",
-      achievementDiagnostic,
-    ));
-  }
-  warnings.push(...notes);
+  const sourceDiagnostics = {
+    achievements: achievementDiagnostic,
+    mergedPullRequests: mergedPullRequestDiagnostic,
+    repositories: repositoryDiagnostic,
+  };
 
   const topRepository = repositorySearch?.items[0] ?? null;
   const achievements = buildAchievementProgress(
@@ -133,6 +128,7 @@ export async function auditProfile(
     },
     {
       achievementScanAvailable: visibleAchievements !== null,
+      locale,
     },
   );
 
@@ -165,21 +161,20 @@ export async function auditProfile(
       mergedPullRequests: mergedSearch === null ? "unavailable" : "available",
       repositories: repositorySearch === null ? "unavailable" : "available",
     },
-    sourceDiagnostics: {
-      achievements: achievementDiagnostic,
-      mergedPullRequests: mergedPullRequestDiagnostic,
-      repositories: repositoryDiagnostic,
-    },
+    sourceDiagnostics,
     visibleAchievementCount: visibleAchievements === null ? null : visibleAchievements.length,
     achievements,
-    warnings,
+    warnings: [
+      ...sourceWarnings(sourceDiagnostics, wordsFor(locale)),
+      ...notes.map((note) => note(wordsFor(locale))),
+    ],
     generatedAt: now().toISOString(),
   };
 }
 
 export type AuditFailure = {
   status: 404 | 429 | 502 | 504;
-  error: string;
+  say: Say;
   retryAt?: string;
 };
 
@@ -190,22 +185,17 @@ export function isPartialAudit(audit: AuditResponse) {
 
 /** The same words for the same failure, whether the API answers or the page asks GitHub itself. */
 export function auditFailure(error: unknown): AuditFailure {
-  const diagnostic = githubFailureDiagnostic(error);
-  if (diagnostic.reason === "not-found") {
-    return { status: 404, error: "Perfil não encontrado no GitHub." };
+  const reason = error instanceof GitHubRequestError ? error.reason : "network";
+  if (reason === "not-found") return { status: 404, say: (words) => words.failures.notFound };
+  if (reason === "rate-limit") {
+    const retryAt = error instanceof GitHubRequestError ? error.retryAt : null;
+    return { status: 429, say: limitedRequests(retryAt), ...(retryAt ? { retryAt } : {}) };
   }
-  if (diagnostic.reason === "rate-limit") {
-    const retryLabel = "retryAt" in diagnostic ? formatGitHubRetryAt(diagnostic.retryAt) : null;
-    return {
-      status: 429,
-      error: retryLabel
-        ? `O GitHub limitou novas consultas. Tente novamente após ${retryLabel}.`
-        : "O GitHub limitou novas consultas por alguns minutos. Tente novamente em breve.",
-      ...("retryAt" in diagnostic ? { retryAt: diagnostic.retryAt } : {}),
-    };
-  }
-  if (diagnostic.reason === "timeout") {
-    return { status: 504, error: "O GitHub demorou demais para responder. Tente novamente em instantes." };
-  }
-  return { status: 502, error: "O GitHub não respondeu como esperado. Tente novamente." };
+  if (reason === "timeout") return { status: 504, say: (words) => words.failures.timeout };
+  return { status: 502, say: (words) => words.failures.upstream };
+}
+
+export function limitedRequests(retryAt: string | null | undefined): Say {
+  const retryLabel = retryAt ? formatGitHubRetryAt(retryAt) : null;
+  return (words) => (retryLabel ? words.limitedUntil(retryLabel) : words.failures.limited);
 }

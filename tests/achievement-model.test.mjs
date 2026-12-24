@@ -4,11 +4,11 @@ import {
   ACHIEVEMENT_CATALOG_REVIEWED_AT,
   GITHUB_ACHIEVEMENTS_REFERENCE_URL,
   GITHUB_COMMUNITY_ACHIEVEMENT_NOTICE_URL,
-  achievementCriteriaLabel,
+  achievementCriteriaLabel as achievementCriteriaLabelIn,
   achievementDefinitions,
-  achievementMilestoneLabel,
+  achievementMilestoneLabel as achievementMilestoneLabelIn,
   badgeTrailsCount,
-  buildAchievementProgress,
+  buildAchievementProgress as buildAchievementProgressIn,
   isActionableAchievement,
   milestonePercent,
   selectClosestMilestone,
@@ -18,6 +18,12 @@ import {
   normalizeGitHubLogin,
   parseVisibleAchievements,
 } from "../lib/github-profile.ts";
+
+// These assertions are the Portuguese of before the English version, unchanged.
+const buildAchievementProgress = (visible, metrics, options) =>
+  buildAchievementProgressIn(visible, metrics, { ...options, locale: "pt-BR" });
+const achievementCriteriaLabel = (achievement) => achievementCriteriaLabelIn(achievement, "pt-BR");
+const achievementMilestoneLabel = (achievement) => achievementMilestoneLabelIn(achievement, "pt-BR");
 
 test("normalizes valid GitHub logins and rejects malformed values", () => {
   assert.equal(normalizeGitHubLogin("  @octocat  "), "octocat");

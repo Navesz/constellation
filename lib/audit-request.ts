@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, LANGUAGE_PARAMETER, LOCALE_PARAMETER, type Locale } from "./i18n/locale.ts";
+
 export const AUDIT_REFRESH_WINDOW_MS = 15_000;
 export const AUDIT_REFRESH_MAX_SKEW_MS = 5 * 60_000;
 
@@ -24,16 +26,25 @@ export function isValidAuditRefreshToken(
   return Math.abs(tokenBucket - currentBucket) <= allowedSkewBuckets;
 }
 
+const AUDIT_LANGUAGES: readonly string[] = Object.values(LOCALE_PARAMETER);
+
+/** Each parameter once, and each with few possible values, because a query is also a cache key. */
 export function hasSupportedAuditQueryParameters(searchParams: URLSearchParams) {
-  const supportedNames = new Set(["login", "refresh"]);
-  return [...searchParams.keys()].every((name) => supportedNames.has(name))
-    && searchParams.getAll("login").length <= 1
-    && searchParams.getAll("refresh").length <= 1;
+  const supportedNames = ["login", "refresh", LANGUAGE_PARAMETER];
+  const language = searchParams.get(LANGUAGE_PARAMETER);
+  return [...searchParams.keys()].every((name) => supportedNames.includes(name))
+    && supportedNames.every((name) => searchParams.getAll(name).length <= 1)
+    && (language === null || AUDIT_LANGUAGES.includes(language));
 }
 
-export function buildAuditRequestUrl(login: string, refreshToken?: string | null) {
+export function buildAuditRequestUrl(
+  login: string,
+  refreshToken?: string | null,
+  locale: Locale = DEFAULT_LOCALE,
+) {
   const searchParams = new URLSearchParams({ login });
   if (refreshToken) searchParams.set("refresh", refreshToken);
+  if (locale !== DEFAULT_LOCALE) searchParams.set(LANGUAGE_PARAMETER, LOCALE_PARAMETER[locale]);
   return `/api/audit?${searchParams.toString()}`;
 }
 

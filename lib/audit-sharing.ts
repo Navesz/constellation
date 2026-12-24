@@ -1,3 +1,6 @@
+import type { Locale } from "./i18n/locale.ts";
+import { wordsFor } from "./i18n/words.ts";
+
 export type AuditSharePayload = {
   title: string;
   text: string;
@@ -26,20 +29,16 @@ export function buildAuditSharePayload(
   primaryLogin: string,
   comparisonLogin: string | null | undefined,
   url: string,
+  locale: Locale,
 ): AuditSharePayload {
-  if (comparisonLogin) {
-    return {
-      title: `Constellation — @${primaryLogin} × @${comparisonLogin}`,
-      text: `Compare os sinais públicos de @${primaryLogin} e @${comparisonLogin} no Constellation.`,
-      url,
-    };
-  }
-
-  return {
-    title: `Constellation — @${primaryLogin}`,
-    text: `Veja a auditoria de sinais públicos de @${primaryLogin} no Constellation.`,
-    url,
-  };
+  const { share } = wordsFor(locale);
+  return comparisonLogin
+    ? {
+        title: `Constellation — @${primaryLogin} × @${comparisonLogin}`,
+        text: share.two(primaryLogin, comparisonLogin),
+        url,
+      }
+    : { title: `Constellation — @${primaryLogin}`, text: share.one(primaryLogin), url };
 }
 
 export async function shareAudit(

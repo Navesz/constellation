@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  AuditApiResponseError,
-  INCOMPATIBLE_AUDIT_RESPONSE_MESSAGE,
-  auditApiFailureMessage,
+  AuditReadingError,
+  auditFailureMessage,
   isAuditResponse,
   parseAuditErrorResponse,
   readAuditApiResponse,
 } from "../lib/audit-contract.ts";
+import { wordsFor } from "../lib/i18n/words.ts";
 import { PUBLIC_API_REQUEST_ID_HEADER } from "../lib/public-api.ts";
+
+const fallback = () => "fallback";
+const [english, portuguese] = [wordsFor("en"), wordsFor("pt-BR")];
 
 function audit(overrides = {}) {
   return {
@@ -73,7 +76,7 @@ test("accepts and reads a complete schema version 2 response", async () => {
   const payload = audit();
 
   assert.equal(isAuditResponse(payload), true);
-  assert.deepEqual(await readAuditApiResponse(Response.json(payload), "fallback"), payload);
+  assert.deepEqual(await readAuditApiResponse(Response.json(payload), fallback), payload);
 });
 
 test("rejects incompatible versions and malformed nested values", () => {
@@ -135,24 +138,40 @@ test("keeps runtime validation aligned with schemas that reject unknown fields",
 
 test("uses a validated API error and falls back for malformed error bodies", async () => {
   assert.deepEqual(parseAuditErrorResponse({
-    error: "Tente novamente mais tarde.",
+    error: "Try again later.",
     retryAt: "2026-07-31T13:00:00.000Z",
   }), {
-    error: "Tente novamente mais tarde.",
+    error: "Try again later.",
     retryAt: "2026-07-31T13:00:00.000Z",
   });
   assert.equal(parseAuditErrorResponse({ error: "", retryAt: "invalid" }), null);
 
   await assert.rejects(
-    readAuditApiResponse(
-      Response.json({ error: "Perfil não encontrado." }, { status: 404 }),
-      "fallback",
-    ),
-    /Perfil não encontrado\./,
+    readAuditApiResponse(Response.json({ error: "A sentence of its own." }, { status: 404 }), fallback),
+    /A sentence of its own\./,
   );
   await assert.rejects(
-    readAuditApiResponse(Response.json({ detail: "failed" }, { status: 502 }), "fallback"),
+    readAuditApiResponse(Response.json({ detail: "failed" }, { status: 502 }), fallback),
     /fallback/,
+  );
+});
+
+test("says an API failure in the language of the reader, not in that of the API", async () => {
+  const failure = async (body, status) =>
+    readAuditApiResponse(Response.json(body, { status }), fallback).catch((error) => error);
+
+  for (const [key, status] of [["notFound", 404], ["expiredRefresh", 400], ["timeout", 504]]) {
+    for (const words of [english, portuguese]) {
+      const error = await failure({ error: words.failures[key] }, status);
+      const say = auditFailureMessage(error, fallback);
+      assert.equal(say(english), english.failures[key]);
+      assert.equal(say(portuguese), portuguese.failures[key]);
+    }
+  }
+  const limited = await failure({ error: "anything", retryAt: "2040-01-01T00:00:00.000Z" }, 429);
+  assert.equal(
+    auditFailureMessage(limited, fallback)(portuguese),
+    "O GitHub limitou novas consultas. Tente novamente após 2040-01-01 00:00:00 UTC.",
   );
 });
 
@@ -162,53 +181,50 @@ test("carries a valid request reference into user-facing API failures", async ()
   await assert.rejects(
     readAuditApiResponse(
       Response.json(
-        { error: "Perfil não encontrado." },
+        { error: "Perfil não encontrado no GitHub." },
         { status: 404, headers: { [PUBLIC_API_REQUEST_ID_HEADER]: requestId } },
       ),
-      "fallback",
+      fallback,
     ),
     (error) => {
-      assert.ok(error instanceof AuditApiResponseError);
+      assert.ok(error instanceof AuditReadingError);
       assert.equal(error.requestId, requestId);
+      const say = auditFailureMessage(error, fallback);
+      assert.equal(say(english), `Profile not found on GitHub. Request reference: ${requestId}.`);
       assert.equal(
-        auditApiFailureMessage(error, "fallback"),
-        `Perfil não encontrado. Referência da requisição: ${requestId}.`,
+        say(portuguese),
+        `Perfil não encontrado no GitHub. Referência da requisição: ${requestId}.`,
       );
       return true;
     },
   );
 });
 
-test("ignores malformed request references and keeps network failures reference-free", async () => {
+test("ignores malformed request references and keeps other failures reference-free", async () => {
   await assert.rejects(
     readAuditApiResponse(
       Response.json(
         { detail: "failed" },
         { status: 502, headers: { [PUBLIC_API_REQUEST_ID_HEADER]: "unsafe value" } },
       ),
-      "fallback",
+      fallback,
     ),
     (error) => {
-      assert.ok(error instanceof AuditApiResponseError);
+      assert.ok(error instanceof AuditReadingError);
       assert.equal(error.requestId, null);
-      assert.equal(auditApiFailureMessage(error, "fallback"), "fallback");
+      assert.equal(auditFailureMessage(error, () => "another")(english), "fallback");
       return true;
     },
   );
 
-  assert.equal(
-    auditApiFailureMessage(new TypeError("Falha de rede."), "fallback"),
-    "Falha de rede.",
-  );
+  // A browser writes its own errors in its own language, so they are not repeated.
+  assert.equal(auditFailureMessage(new TypeError("Failed to fetch"), fallback)(portuguese), "fallback");
 });
 
 test("turns malformed success payloads into a stable user-facing failure", async () => {
-  await assert.rejects(
-    readAuditApiResponse(Response.json({ schemaVersion: 2 }), "fallback"),
-    new Error(INCOMPATIBLE_AUDIT_RESPONSE_MESSAGE),
-  );
-  await assert.rejects(
-    readAuditApiResponse(new Response("not-json", { status: 200 }), "fallback"),
-    new Error(INCOMPATIBLE_AUDIT_RESPONSE_MESSAGE),
-  );
+  for (const response of [Response.json({ schemaVersion: 2 }), new Response("not-json", { status: 200 })]) {
+    const error = await readAuditApiResponse(response, fallback).catch((caught) => caught);
+    assert.ok(error instanceof AuditReadingError);
+    assert.equal(auditFailureMessage(error, fallback)(portuguese), portuguese.failures.incompatible);
+  }
 });

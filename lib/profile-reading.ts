@@ -1,10 +1,12 @@
 import type { AuditResponse } from "./achievements.ts";
-import { readAuditApiResponse } from "./audit-contract.ts";
+import { AuditReadingError, readAuditApiResponse } from "./audit-contract.ts";
 import { buildAuditRequestUrl } from "./audit-request.ts";
 import { DEPLOYMENT_KIND, type DeploymentKind } from "./deployment.ts";
 import { featuredLogin, isFeaturedProfile, type FeaturedProfile } from "./featured.ts";
 import { GITHUB_API_HEADERS, auditFailure, auditProfile } from "./github-audit.ts";
 import { GitHubRequestError, formatGitHubRetryAt, githubFailureDiagnostic } from "./github-request.ts";
+import { DEFAULT_LOCALE } from "./i18n/locale.ts";
+import type { Say } from "./i18n/words.ts";
 import { sessionStore, readSessionCache, writeSessionCache } from "./session-cache.ts";
 import { sitePath } from "./site.ts";
 import { readSkyData, type SkyData } from "./sky-data.ts";
@@ -16,8 +18,12 @@ type ReadingOptions = {
   store?: Pick<Storage, "getItem" | "setItem"> | null;
 };
 
-export const BADGES_NEED_A_SERVER =
-  "o GitHub só mostra os selos na página do perfil, que um site estático não consegue ler; aqui só os perfis de exemplo têm essa leitura gravada";
+const badgesNeedAServer: Say = (words) => words.diagnostics.badgesNeedAServer;
+
+function badgesReadAt(iso: string): Say {
+  const time = formatGitHubRetryAt(iso) ?? iso;
+  return (words) => words.warnings.badgesReadAt(time);
+}
 
 /** The Pages workflow stores a reading a day; past this age the chart asks GitHub first. */
 const FEATURED_FRESH_MS = 36 * 60 * 60_000;
@@ -60,22 +66,23 @@ export async function readSky(
   }
 }
 
-export function skyFailureMessage(error: unknown) {
-  const diagnostic = githubFailureDiagnostic(error);
-  if (diagnostic.reason === "not-found") return "Esse usuário não existe no GitHub.";
-  if (diagnostic.reason === "rate-limit") {
-    const retryLabel = "retryAt" in diagnostic ? formatGitHubRetryAt(diagnostic.retryAt) : null;
-    return retryLabel
-      ? `O GitHub limitou as consultas anônimas desta rede até ${retryLabel}.`
-      : "O GitHub limitou as consultas anônimas desta rede por alguns minutos.";
+export function skyFailureMessage(error: unknown): Say {
+  const { reason, retryAt } = error instanceof GitHubRequestError ? error : { reason: "network", retryAt: null };
+  if (reason === "not-found") return (words) => words.sky.noSuchUser;
+  if (reason === "rate-limit") {
+    const retryLabel = retryAt ? formatGitHubRetryAt(retryAt) : null;
+    return (words) => (retryLabel ? words.sky.limitedUntil(retryLabel) : words.sky.limited);
   }
-  return `Não foi possível ler os repositórios: ${diagnostic.message}.`;
+  return (words) => words.sky.unreadable(githubFailureDiagnostic(error, words.locale).message);
 }
 
-/** The audit, from the API of this deployment or, on a static site, straight from GitHub. */
+/**
+ * The audit, from the API of this deployment or, on a static site, straight from GitHub.
+ * Its sentences come in the default language; localizeAudit says them in the reader's.
+ */
 export async function readAudit(
   login: string,
-  failureMessage: string,
+  fallback: Say,
   {
     refresh = null,
     signal,
@@ -85,10 +92,11 @@ export async function readAudit(
   }: ReadingOptions & { signal?: AbortSignal; kind?: DeploymentKind } = {},
 ): Promise<AuditResponse> {
   if (kind === "server") {
-    return readAuditApiResponse(
-      await fetcher(buildAuditRequestUrl(login, refresh), { signal }),
-      failureMessage,
-    );
+    const response = await fetcher(buildAuditRequestUrl(login, refresh), { signal }).catch((error) => {
+      if (signal?.aborted) throw error;
+      throw new AuditReadingError((words) => words.failures.network);
+    });
+    return readAuditApiResponse(response, fallback);
   }
 
   const key = `audit:${login.toLowerCase()}`;
@@ -98,18 +106,17 @@ export async function readAudit(
   const badges = (await readFeaturedProfile(login, fetcher))?.badges ?? null;
   try {
     const audit = await auditProfile(login, {
+      locale: DEFAULT_LOCALE,
       fetcher,
       readAchievements: async () => {
         if (badges) return badges.achievements;
-        throw new GitHubRequestError("network", null, { detail: BADGES_NEED_A_SERVER });
+        throw new GitHubRequestError("network", null, { detail: badgesNeedAServer });
       },
-      notes: badges
-        ? [`Selos lidos em ${formatGitHubRetryAt(badges.readAt)}. Os outros números são desta leitura.`]
-        : [],
+      notes: badges ? [badgesReadAt(badges.readAt)] : [],
     });
     writeSessionCache(store, key, audit);
     return audit;
   } catch (error) {
-    throw new Error(auditFailure(error).error);
+    throw new AuditReadingError(auditFailure(error).say);
   }
 }

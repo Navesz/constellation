@@ -37,8 +37,7 @@ export type ParsedAuditDataExport = {
   data: AuditDataExport;
 };
 
-export const INVALID_AUDIT_EXPORT_MESSAGE =
-  "O arquivo não é uma exportação válida do Constellation.";
+export const INVALID_AUDIT_EXPORT_MESSAGE = "This file is not a valid Constellation export.";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -106,7 +105,7 @@ export function buildAuditShareUrl(
   const primary = normalizeGitHubLogin(primaryLogin);
   const comparison = comparisonLogin ? normalizeGitHubLogin(comparisonLogin) : null;
   if (!webUrl(baseUrl) || !primary || (comparisonLogin && !comparison)) {
-    throw new Error("Não foi possível criar uma rota compartilhável válida.");
+    throw new Error("A valid shareable address could not be created.");
   }
 
   const url = new URL(baseUrl);
@@ -208,7 +207,7 @@ export function buildAuditDataExport({
 }: AuditDataExportOptions): AuditDataExport {
   const comparisonAudit = comparison ?? null;
   if (!validAuditShareUrl(shareUrl, audit.profile.login, comparisonAudit?.profile.login)) {
-    throw new Error("A rota compartilhável não corresponde aos perfis exportados.");
+    throw new Error("The shareable address does not match the exported profiles.");
   }
 
   return {

@@ -291,7 +291,7 @@ export function auditHistoryBackupFilename(exportedAt: string) {
 }
 
 export function auditTimelineCsvFilename(login: string, exportedAt: string) {
-  const safeLogin = login.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "perfil";
+  const safeLogin = login.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "profile";
   const parsedDate = new Date(exportedAt);
   const date = Number.isNaN(parsedDate.getTime()) ? "export" : parsedDate.toISOString().slice(0, 10);
   return `constellation-timeline-${safeLogin}-${date}.csv`;
@@ -470,4 +470,9 @@ export function buildAuditTimeline(history: AuditHistory, login: string): AuditT
       changes: index > 0 ? compareAuditSnapshots(snapshot, snapshots[index - 1]) : null,
     }))
     .reverse();
+}
+
+/** One reading is a baseline and says nothing yet; from the second on there is something to compare. */
+export function timelineShowsChange(timeline: readonly AuditTimelineEntry[]) {
+  return timeline.length >= 2;
 }

@@ -7,12 +7,13 @@ const read = (name) => readFileSync(new URL(`../app/${name}`, import.meta.url), 
   .replaceAll("\r\n", "\n");
 const css = read("globals.css");
 const skyCss = read("sky.css");
-const allCss = `${css}\n${skyCss}`;
+const profileCss = read("profile.css");
+const allCss = `${css}\n${profileCss}\n${skyCss}`;
 
 function ruleBody(selector) {
-  const start = css.indexOf(`\n${selector} {\n`);
+  const start = allCss.indexOf(`\n${selector} {\n`);
   assert.ok(start >= 0, `${selector} must exist`);
-  return css.slice(start, css.indexOf("\n}", start));
+  return allCss.slice(start, allCss.indexOf("\n}", start));
 }
 
 function rootToken(name) {
@@ -46,13 +47,17 @@ test("defines every application-owned CSS custom property before using it", () =
   assert.deepEqual(missing, []);
 });
 
-test("preserves essential visual states in forced-colors mode", () => {
-  const start = css.indexOf("@media (forced-colors: active)");
-  const end = css.indexOf("@media (max-width: 860px)", start);
+/** The same @media block of the page and of the profile below the sky, one after the other. */
+function mediaBlocks(condition) {
+  return [css, profileCss].map((sheet) => {
+    const start = sheet.indexOf(`\n@media ${condition} {\n`);
+    assert.ok(start >= 0, `${condition} must exist`);
+    return sheet.slice(start, sheet.indexOf("\n}\n", start));
+  }).join("\n");
+}
 
-  assert.ok(start >= 0);
-  assert.ok(end > start);
-  const forcedColors = css.slice(start, end);
+test("preserves essential visual states in forced-colors mode", () => {
+  const forcedColors = mediaBlocks("(forced-colors: active)");
 
   assert.match(forcedColors, /outline-color:\s*Highlight/);
   assert.match(forcedColors, /\.recent-orbits a\.is-current/);
@@ -63,13 +68,8 @@ test("preserves essential visual states in forced-colors mode", () => {
 });
 
 test("honors an explicit request for more contrast", () => {
-  const start = css.indexOf("@media (prefers-contrast: more)");
-  const end = css.indexOf("@media (forced-colors: active)", start);
-
-  assert.ok(start >= 0);
-  assert.ok(end > start);
-  assert.equal(css.includes("@media (prefers-contrast)"), false);
-  const increasedContrast = css.slice(start, end);
+  assert.equal(allCss.includes("@media (prefers-contrast)"), false);
+  const increasedContrast = mediaBlocks("(prefers-contrast: more)");
 
   assert.match(increasedContrast, /--muted:\s*#3d4541/);
   assert.match(increasedContrast, /--line:\s*rgba\(16, 24, 32, 0\.62\)/);
@@ -104,11 +104,11 @@ test("never sets text below 12 CSS pixels", () => {
 });
 
 test("lets the profile name and bio shrink instead of overlapping the numbers", () => {
-  assert.match(ruleBody(".profile-strip"), /grid-template-columns:\s*minmax\(0, 1fr\) auto;/);
+  assert.match(ruleBody(".profile-strip"), /grid-template-columns:\s*minmax\(0, 1fr\);/);
   assert.match(ruleBody(".identity"), /grid-template-columns:\s*auto minmax\(0, 1fr\);/);
   assert.match(ruleBody(".identity h2"), /overflow-wrap:\s*anywhere/);
   assert.match(ruleBody(".profile-bio"), /overflow-wrap:\s*anywhere/);
-  assert.match(ruleBody(".profile-actions"), /grid-column:\s*1 \/ -1/);
+  assert.match(ruleBody(".metric-grid"), /grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\);/);
 });
 
 test("keeps the words of the first screen at AA contrast on both sheets", () => {
@@ -154,4 +154,19 @@ test("moves the stars only for people who accept motion", () => {
   assert.ok(start > 0);
   assert.match(skyCss.slice(start, end), /\.is-entering \.sky-star/);
   assert.doesNotMatch(skyCss.slice(0, start) + skyCss.slice(end), /animation:/);
+});
+
+test("shows the four numbers in two rows and one row per achievement on a phone", () => {
+  const start = profileCss.indexOf("@media (max-width: 860px)");
+  const phone = profileCss.slice(start, profileCss.indexOf("\n}\n", start));
+  assert.match(phone, /\.metric-grid \{\n {4}grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(phone, /"glyph status count trust"/);
+});
+
+test("tells apart how far a number can be trusted without the colour", () => {
+  const looks = ["measured", "confirmed-minimum", "unavailable"].map((kind) =>
+    ruleBody(`.trust-${kind} i`).replaceAll(/#[0-9a-f]{6}|var\(--[a-z-]+\)/g, "ink"));
+  // "Not public" is the plain ring that the others start from.
+  assert.equal(new Set([...looks, ruleBody(".trust i")]).size, 4);
+  assert.equal(profileCss.includes(".trust-not-public"), false);
 });

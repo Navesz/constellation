@@ -353,11 +353,11 @@ test("gives a language its own hue, and never the same hue twice in a chart", ()
 test("says when repositories were left out, and only then", () => {
   const cut = inventedSky(300, { total: 1149 });
   assert.match(renderSky(cut, { locale: "en" }), />the 300 most starred of 1,149 repositories</);
-  assert.match(renderSky(cut), />os 300 com mais estrelas, de 1\.149 repositórios</);
+  assert.match(renderSky(cut, { locale: "pt-BR" }), />os 300 com mais estrelas, de 1\.149 repositórios</);
   assert.doesNotMatch(renderSky(inventedSky(300), { locale: "en" }), /most starred of/);
   assert.match(renderSky(inventedSky(300), { locale: "en" }), />300 repositories</);
   assert.match(renderSky(inventedSky(1), { locale: "en" }), />1 repository</);
-  assert.match(renderSky(inventedSky(0)), />nenhum repositório público próprio</);
+  assert.match(renderSky(inventedSky(0), { locale: "pt-BR" }), />nenhum repositório público próprio</);
 });
 
 test("treats names from GitHub as text", () => {

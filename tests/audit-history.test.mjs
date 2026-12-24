@@ -208,7 +208,7 @@ test("exports a chronological spreadsheet timeline with values and deltas", () =
   );
   assert.equal(
     auditTimelineCsvFilename("***", "invalid"),
-    "constellation-timeline-perfil-export.csv",
+    "constellation-timeline-profile-export.csv",
   );
 });
 
