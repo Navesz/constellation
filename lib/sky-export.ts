@@ -15,10 +15,8 @@ export function skyFilename(login: string, format: SkyFormat, theme: SkyTheme, e
   return `${["sky", login.toLowerCase(), ...suffix].join("-")}.${extension}`;
 }
 
-/** Markdown for a profile README, with the picture linked to the live chart. */
-export function skyReadmeSnippet(login: string, filename: string, locale: SkyLocale) {
-  return `[![${skyWords(locale).title(login)}](./${filename})](${PAGES_SITE_URL}/?login=${encodeURIComponent(login)})`;
-}
+/** Next to a README, the folder that the page and the terminal command both make. */
+export const README_FOLDER = "sky";
 
 /**
  * The drawings of a README, in the order a browser tries them; the last one is the `<img>`.

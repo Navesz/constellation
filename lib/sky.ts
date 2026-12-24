@@ -1,5 +1,6 @@
 import { DEFAULT_LOCALE } from "./i18n/locale.ts";
 import type { SkyData } from "./sky-data.ts";
+import { README_SHEETS, SKY_FORMATS, skyFilename } from "./sky-export.ts";
 import {
   SKY_INKS,
   drawSky,
@@ -359,4 +360,12 @@ export function serializeSky({ tag, attrs = {}, children = [] }: SkyNode): strin
 /** Same data and options, same bytes: no clock, no randomness, no locale of the machine. */
 export function renderSky(data: SkyData, options: SkyOptions = {}) {
   return `${serializeSky(skySheet(data, options))}\n`;
+}
+
+/** The drawings of a README by file name: wide and narrow, for the dark and the light theme. */
+export function readmeSheets(data: SkyData, { locale = DEFAULT_LOCALE, motion = true }: SkyOptions = {}) {
+  return new Map(README_SHEETS.map(({ format, theme }) => [
+    skyFilename(data.login, format, theme, "svg"),
+    renderSky(data, { ...SKY_FORMATS[format], theme, locale, motion }),
+  ]));
 }

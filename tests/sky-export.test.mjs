@@ -1,20 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { README_SHEETS, skyFilename, skyReadmePicture, skyReadmeSnippet } from "../lib/sky-export.ts";
+import { README_SHEETS, skyFilename, skyReadmePicture } from "../lib/sky-export.ts";
+import { readmeSheets } from "../lib/sky.ts";
 import { inventedSky, parseXml } from "./sky-fixtures.mjs";
 
 test("names each file after the account, the format and the sheet", () => {
   assert.equal(skyFilename("Navesz", "poster", "night", "svg"), "sky-navesz.svg");
   assert.equal(skyFilename("Navesz", "wide", "paper", "png"), "sky-navesz-wide-paper.png");
   assert.equal(skyFilename("Navesz", "phone", "night", "svg"), "sky-navesz-phone.svg");
-});
-
-test("writes a README line that shows the file and opens the live chart", () => {
-  assert.equal(
-    skyReadmeSnippet("antfu", "sky-antfu-wide.svg", "pt-BR"),
-    "[![O céu de @antfu](./sky-antfu-wide.svg)](https://navesz.github.io/constellation/?login=antfu)",
-  );
-  assert.match(skyReadmeSnippet("antfu", "x.svg", "en"), /^\[!\[The sky of @antfu\]/);
 });
 
 test("writes the picture of a README with a sheet for each theme and width", () => {
@@ -28,6 +21,12 @@ test("writes the picture of a README with a sheet for each theme and width", () 
     ["source", "sky/sky-octocat-wide.svg"],
     ["img", "sky/sky-octocat-wide-paper.svg"],
   ]);
+  // The files that travel with these lines, from the page and from the terminal, have the same names.
+  const sheets = readmeSheets(inventedSky(3, { login: "octocat", total: 3 }), { locale: "en" });
+  assert.deepEqual(
+    [...sheets.keys()].map((name) => `sky/${name}`),
+    picture.children.map(({ attrs }) => attrs.srcset ?? attrs.src),
+  );
   assert.match(picture.children.at(-1).attrs.alt, /^Star chart with 3 of 3 public repositories of @octocat/);
 });
 

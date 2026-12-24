@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   AUDIT_REFRESH_MAX_SKEW_MS,
   AUDIT_REFRESH_WINDOW_MS,
-  auditRefreshTokenForLogin,
+  auditRefreshForLogin,
   buildAuditRequestUrl,
   canPreserveAuditAfterRefresh,
   createAuditRefreshToken,
@@ -34,10 +34,11 @@ test("adds a refresh bucket only for an explicit refresh", () => {
 test("scopes a pending refresh token to its intended profile", () => {
   const request = { login: "OctoCat", token: "refresh-1" };
 
-  assert.equal(auditRefreshTokenForLogin(request, "octocat"), "refresh-1");
-  assert.equal(auditRefreshTokenForLogin(request, "hubot"), null);
-  assert.equal(auditRefreshTokenForLogin(request, null), null);
-  assert.equal(auditRefreshTokenForLogin(null, "octocat"), null);
+  // The object itself, so that two presses in the same window are two requests.
+  assert.equal(auditRefreshForLogin(request, "octocat"), request);
+  assert.equal(auditRefreshForLogin(request, "hubot"), null);
+  assert.equal(auditRefreshForLogin(request, null), null);
+  assert.equal(auditRefreshForLogin(null, "octocat"), null);
 });
 
 test("groups manual refreshes into bounded time windows", () => {

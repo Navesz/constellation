@@ -11,13 +11,21 @@ import {
   type RefObject,
 } from "react";
 import { downloadBlob, downloadTextFile } from "@/lib/browser-download";
-import { DEFAULT_LOGIN, FEATURED_LOGINS } from "@/lib/featured";
+import type { AuditRefreshRequest } from "@/lib/audit-request";
+import { FEATURED_LOGINS } from "@/lib/featured";
 import type { Say } from "@/lib/i18n/words";
-import { readSky, skyFailureMessage } from "@/lib/profile-reading";
+import { readPreviousSky, readSky, skyFailureMessage } from "@/lib/profile-reading";
 import { sitePath } from "@/lib/site";
 import type { SkyData, SkyRepository } from "@/lib/sky-data";
 import { SKY_INKS, repositoryUrl, starGlyph, type SkyTheme } from "@/lib/sky-draw";
-import { SKY_FORMATS, skyFilename, skyPng, skyReadmeSnippet, type SkyFormat } from "@/lib/sky-export";
+import {
+  README_FOLDER,
+  SKY_FORMATS,
+  skyFilename,
+  skyPng,
+  skyReadmePicture,
+  type SkyFormat,
+} from "@/lib/sky-export";
 import { layoutLanguages, magnitudeScale, starSize } from "@/lib/sky-layout";
 import { skyCount, skyDate, skyElapsed, skyMagnitude, skyWords } from "@/lib/sky-text";
 import { useLanguage } from "./language";
@@ -25,7 +33,12 @@ import { SkyChart } from "./sky-chart";
 
 const NOTHING_YET: SkyData = { login: "", repositories: [], total: 0, readAt: "1970-01-01T00:00:00.000Z" };
 
-type SkyReading = { login: string; request: string | null; data: SkyData | null; error: Say | null };
+type SkyReading = {
+  login: string;
+  request: AuditRefreshRequest | null;
+  data: SkyData | null;
+  error: Say | null;
+};
 
 /** The words of the page around the chart, the words inside it, and how it writes numbers. */
 function useSkyWords() {
@@ -39,21 +52,22 @@ function useSkyWords() {
   };
 }
 
-/** Reads the chart of one login; `request` changes when the person asks for a new reading. */
-function useSky(login: string, request: string | null) {
+/** Reads the chart of one login; every press of the refresh button brings another `request`. */
+function useSky(login: string, request: AuditRefreshRequest | null) {
   const [reading, setReading] = useState<SkyReading>({ login: "", request: null, data: null, error: null });
 
   useEffect(() => {
     let current = true;
-    readSky(login, { refresh: request }).then(
+    readSky(login, { refresh: request?.token }).then(
       (data) => { if (current) setReading({ login, request, data, error: null }); },
-      (error) => {
+      async (error) => {
+        const older = await readPreviousSky(login);
         if (!current) return;
         setReading((before) => ({
           login,
           request,
-          // A failed refresh keeps the chart that is already on the page.
-          data: before.login === login ? before.data : null,
+          // A failed refresh keeps the chart that is already on the page, or the stored one.
+          data: (before.login === login ? before.data : null) ?? older,
           error: skyFailureMessage(error),
         }));
       },
@@ -252,25 +266,33 @@ function ExportBar({ data, theme, onTheme }: {
   const [status, setStatus] = useState<{ say: Say } | null>(null);
   const report = (say: Say) => setStatus({ say });
   const { width, height } = SKY_FORMATS[format];
-  const readmeFile = skyFilename(data.login, "wide", theme, "svg");
-  const snippet = skyReadmeSnippet(data.login, readmeFile, locale);
+  const archive = `sky-${data.login.toLowerCase()}.zip`;
+  const snippet = skyReadmePicture(data, README_FOLDER, locale);
 
   // The drawing of the sheet carries its fonts, so it is loaded only when someone wants a file.
-  async function draw(shape: SkyFormat, motion: boolean) {
+  async function draw(motion: boolean) {
     const { renderSky } = await import("@/lib/sky");
-    return renderSky(data, { ...SKY_FORMATS[shape], theme, locale, motion });
+    return renderSky(data, { ...SKY_FORMATS[format], theme, locale, motion });
   }
 
-  async function saveSvg(shape: SkyFormat) {
-    const filename = skyFilename(data.login, shape, theme, "svg");
-    downloadTextFile(await draw(shape, true), "image/svg+xml", filename);
+  async function saveSvg() {
+    const filename = skyFilename(data.login, format, theme, "svg");
+    downloadTextFile(await draw(true), "image/svg+xml", filename);
     report(({ sky }) => sky.downloaded(filename));
+  }
+
+  /** The same four files, in the same folder, that `npm run sky -- <login> --readme` writes. */
+  async function saveReadmeSheets() {
+    const [{ readmeSheets }, { zipFiles }] = await Promise.all([import("@/lib/sky"), import("@/lib/zip")]);
+    const sheets = [...readmeSheets(data, { locale })].map(([name, svg]) => [`${README_FOLDER}/${name}`, svg] as const);
+    downloadBlob(zipFiles(new Map(sheets), new Date(data.readAt)), archive);
+    report(({ sky }) => sky.downloaded(archive));
   }
 
   async function savePng() {
     const filename = skyFilename(data.login, format, theme, "png");
     try {
-      downloadBlob(await skyPng(await draw(format, false), width, height), filename);
+      downloadBlob(await skyPng(await draw(false), width, height), filename);
       report(({ sky }) => sky.downloadedPng(filename, width * 2, height * 2));
     } catch {
       report(({ sky }) => sky.pngFailed);
@@ -302,7 +324,7 @@ function ExportBar({ data, theme, onTheme }: {
           options={[{ value: "poster", label: page.poster }, { value: "wide", label: page.wide }]}
         />
         <div className="sky-export-actions">
-          <button type="button" onClick={() => saveSvg(format)}>{page.downloadSvg}</button>
+          <button type="button" onClick={saveSvg}>{page.downloadSvg}</button>
           <button type="button" onClick={savePng}>{page.downloadPng}</button>
           <button type="button" aria-expanded={readme} aria-controls="sky-readme" onClick={() => setReadme(!readme)}>
             {page.useInReadme}
@@ -314,8 +336,8 @@ function ExportBar({ data, theme, onTheme }: {
         <div className="sky-readme" id="sky-readme">
           <ol>
             <li>
-              <button type="button" onClick={() => saveSvg("wide")}>{page.downloadFile(readmeFile)}</button>{" "}
-              {page.placeFile}
+              <button type="button" onClick={saveReadmeSheets}>{page.downloadFile(archive)}</button>{" "}
+              {page.placeFile(README_FOLDER)}
             </li>
             <li>
               {page.pasteSnippet}
@@ -332,7 +354,7 @@ function ExportBar({ data, theme, onTheme }: {
 
 export type SkySectionProps = {
   login: string;
-  request?: string | null;
+  request?: AuditRefreshRequest | null;
   /** A login typed in the search form: the reading takes the focus when it arrives. */
   pendingFocusRef: RefObject<string | null>;
   /** The search form and the main menu belong to the page. */
@@ -387,6 +409,7 @@ export function SkySection({ login, request = null, pendingFocusRef, nav, search
   const { words } = useLanguage();
   const { locale, page, chart } = useSkyWords();
   const { data, error, loading } = useSky(login, request);
+  const example = FEATURED_LOGINS.find((name) => name.toLowerCase() !== login.toLowerCase()) ?? login;
   const [theme, setTheme] = useState<SkyTheme>("night");
   const [choice, setChoice] = useState<{ login: string; name: string | null }>({ login, name: null });
   const active = choice.login === login ? choice.name : null;
@@ -416,7 +439,7 @@ export function SkySection({ login, request = null, pendingFocusRef, nav, search
             <div className="sky-error audit-focus-target" role="alert" ref={errorRef} tabIndex={-1}>
               <p>{error(words)}</p>
               {data ? <p>{page.previousChart}</p> : (
-                <p><a href={sitePath(`/?login=${DEFAULT_LOGIN}`)}>{page.seeExample(DEFAULT_LOGIN)}</a></p>
+                <p><a href={sitePath(`/?login=${example}`)}>{page.seeExample(example)}</a></p>
               )}
             </div>
           ) : null}

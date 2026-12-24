@@ -13,6 +13,12 @@ export function normalizeGitHubLogin(value: string | null | undefined) {
   return GITHUB_LOGIN_PATTERN.test(normalized) ? normalized : null;
 }
 
+/** What a person types in a form: a login, with or without its @, or the address of a profile. */
+export function loginFromInput(value: string | null | undefined) {
+  const [, name] = value?.trim().match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/@?([^/?#\s]+)/i) ?? [];
+  return normalizeGitHubLogin(name ?? value);
+}
+
 export function githubAchievementDetailUrl(login: string, slug: string) {
   const normalizedLogin = normalizeGitHubLogin(login);
   const normalizedSlug = slug.trim().toLowerCase();

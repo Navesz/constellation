@@ -48,13 +48,12 @@ export function buildAuditRequestUrl(
   return `/api/audit?${searchParams.toString()}`;
 }
 
-export function auditRefreshTokenForLogin(
+/** The request itself, when it is about this login. */
+export function auditRefreshForLogin(
   request: AuditRefreshRequest | null,
   login: string | null | undefined,
 ) {
-  return request && login && request.login.toLowerCase() === login.toLowerCase()
-    ? request.token
-    : null;
+  return request && login && request.login.toLowerCase() === login.toLowerCase() ? request : null;
 }
 
 export function canPreserveAuditAfterRefresh(

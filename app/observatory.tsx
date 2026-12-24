@@ -1,7 +1,15 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  startTransition,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import type { AuditResponse } from "@/lib/achievements";
 import { auditFailureMessage } from "@/lib/audit-contract";
 import {
@@ -40,18 +48,13 @@ import {
 import { auditHtmlReportFilename, buildAuditHtml } from "@/lib/audit-html-report";
 import { localizeAudit } from "@/lib/audit-language";
 import { auditReportFilename, buildAuditMarkdown } from "@/lib/audit-report";
-import {
-  auditRefreshTokenForLogin,
-  canPreserveAuditAfterRefresh,
-  createAuditRefreshToken,
-  type AuditRefreshRequest,
-} from "@/lib/audit-request";
+import { canPreserveAuditAfterRefresh } from "@/lib/audit-request";
 import { buildAuditSharePayload, shareAudit } from "@/lib/audit-sharing";
 import { downloadTextFile } from "@/lib/browser-download";
 import { comparisonFocusTarget } from "@/lib/comparison-focus";
 import { DEFAULT_LOGIN } from "@/lib/featured";
-import { isPartialAudit } from "@/lib/github-audit";
-import { normalizeGitHubLogin } from "@/lib/github-profile";
+import { missedAnAnswer } from "@/lib/github-audit";
+import { loginFromInput, normalizeGitHubLogin } from "@/lib/github-profile";
 import { formatMoment } from "@/lib/i18n/format";
 import type { Say, Words } from "@/lib/i18n/words";
 import { readAudit } from "@/lib/profile-reading";
@@ -66,6 +69,7 @@ import { ProfileHeader, type ReportFormat, type ShareStatus } from "./profile-he
 import { SearchForm } from "./search-form";
 import { SiteFooter, SiteNav } from "./site-nav";
 import { SkySection } from "./sky-section";
+import { useRefreshRequest } from "./use-refresh-request";
 
 const MAX_HISTORY_BACKUP_BYTES = 512 * 1024;
 
@@ -77,6 +81,10 @@ type ComparisonRequestState = {
   audit: AuditResponse | null;
   error: Say | null;
 };
+
+function isAuditOf(audit: AuditResponse | null, login: string): audit is AuditResponse {
+  return audit?.profile.login.toLowerCase() === login.toLowerCase();
+}
 
 /** One profile: what is read, what is remembered, and the page that shows both. */
 export function Observatory() {
@@ -94,7 +102,7 @@ export function Observatory() {
   const [error, setError] = useState<Failure | null>(null);
   const [searchInvalid, setSearchInvalid] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [refreshRequest, setRefreshRequest] = useState<AuditRefreshRequest | null>(null);
+  const [refreshRequest, askRefresh] = useRefreshRequest(routeLogin);
   const [refreshError, setRefreshError] = useState<{ say: Say } | null>(null);
   const [shareState, setShareState] = useState<{
     routeKey: string;
@@ -103,11 +111,12 @@ export function Observatory() {
   const [localProgress, setLocalProgress] = useState<LocalProgressMemory | null>(null);
   const [comparisonState, setComparisonState] = useState<ComparisonRequestState | null>(null);
   const [comparisonFormError, setComparisonFormError] = useState<{ say: Say } | null>(null);
-  const [comparisonRefreshRequest, setComparisonRefreshRequest] = useState<AuditRefreshRequest | null>(null);
+  const [comparisonRefresh, askComparisonRefresh] = useRefreshRequest(comparisonLogin);
   const [comparisonRefreshing, setComparisonRefreshing] = useState(false);
   const [historyStatus, setHistoryStatus] = useState<{ say: Say } | null>(null);
   const [recentProfiles, setRecentProfiles] = useState<RecentAuditProfile[]>([]);
   const currentAuditRef = useRef<AuditResponse | null>(null);
+  const currentComparisonRef = useRef<AuditResponse | null>(null);
   const auditResultHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const auditErrorRef = useRef<HTMLElement | null>(null);
   const pendingAuditFocusLoginRef = useRef<string | null>(null);
@@ -115,14 +124,10 @@ export function Observatory() {
   const comparisonResultHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const comparisonErrorRef = useRef<HTMLDivElement | null>(null);
   const pendingComparisonFocusLoginRef = useRef<string | null>(null);
-  const comparisonRefreshToken = auditRefreshTokenForLogin(
-    comparisonRefreshRequest,
-    comparisonLogin,
-  );
 
   useEffect(() => {
     const controller = new AbortController();
-    const refreshToken = auditRefreshTokenForLogin(refreshRequest, routeLogin);
+    const refreshToken = refreshRequest?.token ?? null;
 
     async function loadAudit() {
       try {
@@ -132,10 +137,14 @@ export function Observatory() {
       }
 
       try {
-        const payload = await readAudit(routeLogin, (said) => said.failures.profile, {
-          refresh: refreshToken,
-          signal: controller.signal,
-        });
+        const held = currentAuditRef.current;
+        const payload = !refreshToken && isAuditOf(held, routeLogin)
+          ? held
+          : await readAudit(routeLogin, (said) => said.failures.profile, {
+              refresh: refreshToken,
+              signal: controller.signal,
+              previous: held,
+            });
         if (controller.signal.aborted) return;
 
         const currentSnapshot = createAuditSnapshot(payload);
@@ -214,34 +223,38 @@ export function Observatory() {
   }, [routeLogin, refreshRequest]);
 
   useEffect(() => {
-    if (!comparisonLogin) return;
+    if (!comparisonLogin) {
+      currentComparisonRef.current = null;
+      return;
+    }
     const activeComparisonLogin: string = comparisonLogin;
+    const refreshToken = comparisonRefresh?.token ?? null;
     const controller = new AbortController();
 
     async function loadComparison() {
       try {
-        const payload = await readAudit(
-          activeComparisonLogin,
-          (said) => said.failures.secondProfile,
-          { refresh: comparisonRefreshToken, signal: controller.signal },
-        );
+        const held = currentComparisonRef.current;
+        const payload = !refreshToken && isAuditOf(held, activeComparisonLogin)
+          ? held
+          : await readAudit(activeComparisonLogin, (said) => said.failures.secondProfile, {
+              refresh: refreshToken,
+              signal: controller.signal,
+              previous: held,
+            });
         if (controller.signal.aborted) return;
 
+        currentComparisonRef.current = payload;
         setComparisonState({ login: activeComparisonLogin, audit: payload, error: null });
       } catch (caught) {
         if (caught instanceof DOMException && caught.name === "AbortError") return;
         const say = auditFailureMessage(caught, (said) => said.failures.unexpectedComparison);
-        setComparisonState((current) => {
-          const canPreservePrevious = canPreserveAuditAfterRefresh(
-            current?.audit ?? null,
-            activeComparisonLogin,
-            comparisonRefreshToken,
-          );
-          return {
-            login: activeComparisonLogin,
-            audit: canPreservePrevious ? current?.audit ?? null : null,
-            error: canPreservePrevious ? (said) => said.comparison.previousKept(say(said)) : say,
-          };
+        const held = currentComparisonRef.current;
+        const kept = canPreserveAuditAfterRefresh(held, activeComparisonLogin, refreshToken) ? held : null;
+        currentComparisonRef.current = kept;
+        setComparisonState({
+          login: activeComparisonLogin,
+          audit: kept,
+          error: kept ? (said) => said.comparison.previousKept(say(said)) : say,
         });
       } finally {
         if (!controller.signal.aborted) setComparisonRefreshing(false);
@@ -250,7 +263,7 @@ export function Observatory() {
 
     void loadComparison();
     return () => controller.abort();
-  }, [comparisonLogin, comparisonRefreshToken]);
+  }, [comparisonLogin, comparisonRefresh]);
 
   // Everything on the page and in the files speaks the language of the reader.
   const shownAudit = useMemo(() => audit && localizeAudit(audit, locale), [audit, locale]);
@@ -322,7 +335,7 @@ export function Observatory() {
     setLoading(true);
     setRefreshError(null);
     setError(null);
-    setRefreshRequest({ login: routeLogin, token: createAuditRefreshToken() });
+    askRefresh();
   }
 
   function retryFailedAudit() {
@@ -333,7 +346,7 @@ export function Observatory() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const requestedLogin = normalizeGitHubLogin(String(formData.get("login") ?? ""));
+    const requestedLogin = loginFromInput(String(formData.get("login") ?? ""));
 
     if (!requestedLogin) {
       setSearchInvalid(true);
@@ -351,7 +364,6 @@ export function Observatory() {
     }
 
     currentAuditRef.current = null;
-    setRefreshRequest(null);
     setRefreshError(null);
     setLoading(true);
     setAudit(null);
@@ -363,7 +375,7 @@ export function Observatory() {
   function submitComparison(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const requestedLogin = normalizeGitHubLogin(String(formData.get("compare") ?? ""));
+    const requestedLogin = loginFromInput(String(formData.get("compare") ?? ""));
 
     if (!requestedLogin) {
       setComparisonFormError({ say: (said) => said.comparison.invalid });
@@ -379,15 +391,11 @@ export function Observatory() {
     if (comparisonLogin?.toLowerCase() === requestedLogin.toLowerCase()) {
       setComparisonState((current) => current ? { ...current, error: null } : current);
       setComparisonRefreshing(true);
-      setComparisonRefreshRequest({
-        login: requestedLogin,
-        token: createAuditRefreshToken(),
-      });
+      askComparisonRefresh();
       return;
     }
 
     setComparisonRefreshing(false);
-    setComparisonRefreshRequest(null);
     const params = new URLSearchParams(searchParams.toString());
     params.set("login", audit?.profile.login ?? routeLogin);
     params.set("compare", requestedLogin);
@@ -401,42 +409,38 @@ export function Observatory() {
     setComparisonFormError(null);
     pendingComparisonFocusLoginRef.current = null;
     setComparisonRefreshing(false);
-    setComparisonRefreshRequest(null);
     router.push(`/?${params.toString()}`, { scroll: false });
   }
 
+  /** Both readings are already here, so they change places and GitHub is not asked. */
   function swapComparison() {
     if (!audit || !comparisonAudit || comparisonLoading) return;
 
     const nextPrimary = comparisonAudit;
     const nextSecondary = audit;
-    const refreshToken = createAuditRefreshToken();
     currentAuditRef.current = nextPrimary;
-    setAudit(nextPrimary);
-    setComparisonState({
-      login: nextSecondary.profile.login,
-      audit: nextSecondary,
-      error: null,
+    currentComparisonRef.current = nextSecondary;
+    // Together with the address, or the page would be empty between the two.
+    startTransition(() => {
+      setAudit(nextPrimary);
+      setComparisonState({
+        login: nextSecondary.profile.login,
+        audit: nextSecondary,
+        error: null,
+      });
+      setLocalProgress(null);
+      setHistoryStatus(null);
+      setRefreshError(null);
+      setComparisonFormError(null);
+      setError(null);
+      router.push(
+        buildProfileComparisonPath(
+          nextPrimary.profile.login,
+          nextSecondary.profile.login,
+        ),
+        { scroll: false },
+      );
     });
-    setLocalProgress(null);
-    setHistoryStatus(null);
-    setRefreshRequest({ login: nextPrimary.profile.login, token: refreshToken });
-    setRefreshError(null);
-    setComparisonFormError(null);
-    setComparisonRefreshing(true);
-    setComparisonRefreshRequest({
-      login: nextSecondary.profile.login,
-      token: refreshToken,
-    });
-    setError(null);
-    setLoading(true);
-    router.push(
-      buildProfileComparisonPath(
-        nextPrimary.profile.login,
-        nextSecondary.profile.login,
-      ),
-      { scroll: false },
-    );
   }
 
   function buildShareUrl(comparison?: string | null) {
@@ -686,14 +690,16 @@ export function Observatory() {
     }
   }
 
-  const partial = shownAudit ? isPartialAudit(shownAudit) : false;
+  const partial = shownAudit ? missedAnAnswer(shownAudit) : false;
+  // Badges that this site never reads are explained where they would be, not as a failure up here.
+  const notices = shownAudit?.warnings.filter((warning) => warning !== words.warnings.badgesNeedAServer) ?? [];
 
   return (
     <main lang={locale}>
       <a className="skip-link" href="#main-content">{words.site.skip}</a>
       <SkySection
         login={routeLogin}
-        request={auditRefreshTokenForLogin(refreshRequest, routeLogin)}
+        request={refreshRequest}
         pendingFocusRef={pendingSkyFocusLoginRef}
         nav={<SiteNav />}
         search={(
@@ -733,7 +739,7 @@ export function Observatory() {
 
       {shownAudit && auditIsCurrent ? (
         <div className="dashboard">
-          {shownAudit.warnings.length ? (
+          {notices.length ? (
             <section
               className={partial ? "data-warning" : "data-warning is-note"}
               role="status"
@@ -741,7 +747,7 @@ export function Observatory() {
             >
               <strong>{partial ? words.audit.partial : words.audit.dates}</strong>
               <ul>
-                {shownAudit.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+                {notices.map((warning) => <li key={warning}>{warning}</li>)}
               </ul>
             </section>
           ) : null}
@@ -767,7 +773,7 @@ export function Observatory() {
 
           <ClosestMilestone achievements={shownAudit.achievements} />
 
-          <AchievementMap achievements={shownAudit.achievements} login={shownAudit.profile.login} />
+          <AchievementMap audit={shownAudit} />
 
           <Comparison
             primary={shownAudit}

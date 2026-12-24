@@ -23,7 +23,8 @@ export function SearchForm({ login = "", busy = false, invalid = false, recentPr
           name="login"
           defaultValue={login}
           placeholder="octocat"
-          maxLength={40}
+          // Room for the address of a profile, which is pasted whole.
+          maxLength={200}
           list="recent-github-profiles"
           autoComplete="off"
           autoCapitalize="none"

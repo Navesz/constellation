@@ -15,10 +15,11 @@ import {
 } from "../lib/achievements.ts";
 import {
   githubAchievementDetailUrl,
+  loginFromInput,
   normalizeGitHubLogin,
   parseVisibleAchievements,
-} from "../lib/github-profile.ts";
   readVisibleAchievements,
+} from "../lib/github-profile.ts";
 
 // These assertions are the Portuguese of before the English version, unchanged.
 const buildAchievementProgress = (visible, metrics, options) =>
@@ -32,6 +33,19 @@ test("normalizes valid GitHub logins and rejects malformed values", () => {
   assert.equal(normalizeGitHubLogin("-invalid"), null);
   assert.equal(normalizeGitHubLogin("invalid-"), null);
   assert.equal(normalizeGitHubLogin("a".repeat(40)), null);
+});
+
+test("finds the login in the address of a profile that was pasted in a form", () => {
+  for (const typed of [
+    "antfu", " @antfu ", "https://github.com/antfu", "https://github.com/antfu/", "http://www.github.com/antfu",
+    "github.com/antfu", "GitHub.com/antfu?tab=repositories", "https://github.com/antfu/ni", "https://github.com/antfu#top",
+  ]) assert.equal(loginFromInput(typed), "antfu", typed);
+  for (const typed of [
+    "", null, "https://github.com/", "https://gitlab.com/antfu", "https://github.com.example.test/antfu",
+    "https://example.test/github.com/antfu", "https://github.com/-antfu", `https://github.com/${"a".repeat(40)}`,
+  ]) assert.equal(loginFromInput(typed), null, String(typed));
+  // The API and the address of the page still take a login only.
+  assert.equal(normalizeGitHubLogin("https://github.com/antfu"), null);
 });
 
 test("builds safe GitHub detail links for visible achievements", () => {
@@ -102,20 +116,6 @@ test("ignores achievement-shaped links outside the audited GitHub profile", () =
   assert.deepEqual(parseVisibleAchievements(html, "-invalid"), []);
 });
 
-test("labels badge-derived counts as confirmed minimums", () => {
-  const progress = buildAchievementProgress(
-    [{ name: "Pull Shark", slug: "pull-shark", tier: 2 }],
-    { mergedPullRequests: 1, topRepositoryStars: 7 },
-  );
-
-  const pullShark = progress.find((item) => item.slug === "pull-shark");
-  assert.equal(pullShark.current, 16);
-  assert.equal(pullShark.nextThreshold, 128);
-  assert.equal(pullShark.currentIsMinimum, true);
-  assert.equal(pullShark.progressLabel, "pelo menos 16 de 128");
-  assert.equal(pullShark.confidenceLabel, "mínimo confirmado pelo selo");
-});
-
 test("reads no badges as zero only on the page of that very profile", () => {
   const page = (login, body = "") => `<head><meta property="profile:username" content="${login}" /></head>${body}`;
   const badge = '<a href="/octocat?achievement=yolo&amp;tab=achievements"><img alt="Achievement: YOLO"></a>';
@@ -133,6 +133,20 @@ test("reads no badges as zero only on the page of that very profile", () => {
   ]) {
     assert.throws(() => readVisibleAchievements(html, "octocat"), { reason: "invalid-response" }, what);
   }
+});
+
+test("labels badge-derived counts as confirmed minimums", () => {
+  const progress = buildAchievementProgress(
+    [{ name: "Pull Shark", slug: "pull-shark", tier: 2 }],
+    { mergedPullRequests: 1, topRepositoryStars: 7 },
+  );
+
+  const pullShark = progress.find((item) => item.slug === "pull-shark");
+  assert.equal(pullShark.current, 16);
+  assert.equal(pullShark.nextThreshold, 128);
+  assert.equal(pullShark.currentIsMinimum, true);
+  assert.equal(pullShark.progressLabel, "pelo menos 16 de 128");
+  assert.equal(pullShark.confidenceLabel, "mínimo confirmado pelo selo");
 });
 
 test("keeps public repository stars as a measured signal", () => {

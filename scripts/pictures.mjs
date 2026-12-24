@@ -10,9 +10,8 @@ import { SKY_INKS, drawSky, node } from "../lib/sky-draw.ts";
 import { SKY_FORMATS, skyFilename } from "../lib/sky-export.ts";
 import { layoutSky } from "../lib/sky-layout.ts";
 import { skyWords } from "../lib/sky-text.ts";
-import { SKY_LETTERING, renderSky, serializeSky } from "../lib/sky.ts";
+import { SKY_LETTERING, readmeSheets, renderSky, serializeSky } from "../lib/sky.ts";
 import { openChrome } from "./headless-chrome.mjs";
-import { readmeSheets } from "./sky.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 export const HERO = "antfu";

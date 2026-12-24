@@ -7,26 +7,17 @@
 // GITHUB_TOKEN is optional and raises the hourly quota. Only public repositories are drawn.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { GITHUB_API_HEADERS } from "../lib/github-audit.ts";
 import { normalizeGitHubLogin } from "../lib/github-profile.ts";
 import { wordsFor } from "../lib/i18n/words.ts";
 import { skyFailureMessage } from "../lib/profile-reading.ts";
 import { readSkyData } from "../lib/sky-data.ts";
-import { README_SHEETS, SKY_FORMATS, skyFilename, skyReadmePicture } from "../lib/sky-export.ts";
-import { renderSky } from "../lib/sky.ts";
+import { README_FOLDER, SKY_FORMATS, skyReadmePicture } from "../lib/sky-export.ts";
+import { readmeSheets, renderSky } from "../lib/sky.ts";
 
 const USAGE = `usage: npm run sky -- <login> <out.svg> [--wide | --phone] [--paper] [--still] [--lang en|pt-BR]
        npm run sky -- <login> --readme <path of a README> [--still] [--lang en|pt-BR]`;
-
-/** The drawings of a README by file name: wide and narrow, for the dark and the light theme. */
-export function readmeSheets(data, { locale = "en", motion = true } = {}) {
-  return new Map(README_SHEETS.map(({ format, theme }) => [
-    skyFilename(data.login, format, theme, "svg"),
-    renderSky(data, { ...SKY_FORMATS[format], theme, locale, motion }),
-  ]));
-}
 
 function readArguments() {
   try {
@@ -87,9 +78,9 @@ async function main() {
     save(output, renderSky(data, { ...SKY_FORMATS[format], theme: paper ? "paper" : "night", locale, motion }));
     return;
   }
-  for (const [name, svg] of readmeSheets(data, { locale, motion })) save(join(dirname(readme), "sky", name), svg);
+  for (const [name, svg] of readmeSheets(data, { locale, motion })) save(join(dirname(readme), README_FOLDER, name), svg);
   console.error(`\nPaste these lines into ${readme}:\n`);
-  console.log(skyReadmePicture(data, "sky", locale));
+  console.log(skyReadmePicture(data, README_FOLDER, locale));
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();
+await main();
