@@ -85,6 +85,7 @@ test("builds the static site on every pull request and publishes it only from ma
   assert.match(pages, /^permissions:\n {2}contents: read\n/m);
   assert.match(build, /run: npm run build:pages/);
   assert.match(build, /run: node scripts\/check-pages\.mjs \.pages\/out/);
+  assert.match(build, /run: npm run check:screen/);
   assert.doesNotMatch(build, /pages: write|id-token|continue-on-error/);
   assert.match(deploy, /^ {4}if: github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'$/m);
   assert.match(deploy, /^ {4}needs: build$/m);

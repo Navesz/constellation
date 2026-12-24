@@ -49,6 +49,10 @@ jobs:
       - name: Check the output
         run: node scripts/check-pages.mjs .pages/out
 
+      # Opens it in the Chrome of the runner, in both languages, with canned answers of GitHub.
+      - name: Check the screen
+        run: npm run check:screen
+
       - name: Upload the site
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
