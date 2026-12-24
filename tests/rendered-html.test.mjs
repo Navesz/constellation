@@ -65,6 +65,7 @@ test("server-renders the finished Constellation experience", async () => {
   assert.match(html, /<title>Constellation — GitHub Profile Observatory<\/title>/i);
   assert.match(html, /Cada repositório, uma estrela\./);
   assert.match(html, /O mapa do céu de qualquer perfil do GitHub/);
+  assert.match(html, /<meta property="og:description" content="O mapa do céu de qualquer perfil do GitHub: cada repositório/);
   assert.match(html, /<form class="search" action="\/"/);
   assert.match(html, /href="\/\?login=torvalds"/);
   assert.match(html, /Somente dados públicos/);

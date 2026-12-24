@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 
 const title = "Constellation — GitHub Profile Observatory";
 const description =
-  "Mapeie conquistas, marcos e sinais públicos de um perfil do GitHub sem gamificação artificial.";
+  "O mapa do céu de qualquer perfil do GitHub: cada repositório público é uma estrela.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteOrigin = await siteOriginForMetadata();
