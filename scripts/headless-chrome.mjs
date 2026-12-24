@@ -150,6 +150,8 @@ export async function openChrome() {
       until,
       pause,
       open: (url) => call("Page.navigate", { url }),
+      /** Runs a function in every page from now on, before its own scripts. */
+      watch: (callback) => call("Page.addScriptToEvaluateOnNewDocument", { source: `(${callback})()` }),
       async click(selector) {
         const point = await run((target) => {
           const element = document.querySelector(target);

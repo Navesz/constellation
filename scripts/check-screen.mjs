@@ -298,9 +298,20 @@ try {
   });
 
   await check("a browser in Portuguese needs no switch", { ...PHONE, languages: "pt-BR,pt,en" }, async (page) => {
+    await page.watch(() => {
+      window.headings = [];
+      const look = () => {
+        const heading = document.querySelector("h1");
+        if (heading && getComputedStyle(heading).visibility === "visible") window.headings.push(heading.textContent);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
     await page.open(`${site}?login=Navesz`);
     await page.until("the audit", arrived);
     await speaks(page, "pt-BR");
+    // The file is in English, and its reader must never see that.
+    assert.deepEqual(await page.run(() => [...new Set(window.headings)]), ["Cada repositório, uma estrela."]);
     assert.equal(await page.run(() => "translating" in document.documentElement.dataset), false);
     // The address wins over the browser.
     await page.open(`${site}?login=Navesz&lang=en`);
