@@ -105,7 +105,7 @@ jobs:
 
 - The chart is one reading of GitHub's public API, and every age on it counts from that moment.
 - Forks and private repositories are left out. Above 300 repositories, the chart keeps the 300 with most stars and says so.
-- The last push is the date GitHub gives, for any branch and by anyone, bots included.
+- The last push is the date GitHub gives. It counts every branch, not only the main one.
 - Nothing on the chart says how good a repository is.
 
 Below the chart, the page reads the rest of the profile: followers, merged pull requests, achievements, and a comparison with another account. Every number says where it comes from:
