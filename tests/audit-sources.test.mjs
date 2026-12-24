@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildAuditEvidenceSources } from "../lib/audit-sources.ts";
+import { buildAuditEvidenceSources as buildAuditEvidenceSourcesIn } from "../lib/audit-sources.ts";
+
+// These assertions are the Portuguese of before the English version, unchanged.
+const buildAuditEvidenceSources = (audit) => buildAuditEvidenceSourcesIn(audit, "pt-BR");
 
 function audit(overrides = {}) {
   return {

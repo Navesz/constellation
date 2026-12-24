@@ -7,6 +7,7 @@ import {
   AUDIT_EXPORT_SCHEMA_PATH,
   AUDIT_EXPORT_SCHEMA_URL,
   AUDIT_EXPORT_VERSION,
+  FORMER_AUDIT_EXPORT_SCHEMA_URL,
   LEGACY_AUDIT_EXPORT_SCHEMA_PATH,
   buildAuditDataExport,
 } from "../lib/audit-export.ts";
@@ -15,6 +16,7 @@ import {
   auditExportJsonSchema,
   legacyAuditExportJsonSchema,
 } from "../lib/audit-export-schema.ts";
+import { SCHEMA_URLS } from "../lib/site.ts";
 
 function audit(login = "octocat") {
   return {
@@ -60,7 +62,7 @@ test("publishes current and legacy export schemas at stable versioned paths", ()
   assert.equal(LEGACY_AUDIT_EXPORT_SCHEMA_PATH, "/api/export/schema/1");
   assert.equal(AUDIT_EXPORT_SCHEMA_ALIAS_PATH, "/api/export/schema");
   assert.equal(auditExportJsonSchema.$id, AUDIT_EXPORT_SCHEMA_URL);
-  assert.match(legacyAuditExportJsonSchema.$id, /\/api\/export\/schema\/1$/);
+  assert.equal(legacyAuditExportJsonSchema.$id, SCHEMA_URLS.legacyExport);
 });
 
 test("validates self-describing version 2 exports and rejects privacy drift", () => {
@@ -73,6 +75,9 @@ test("validates self-describing version 2 exports and rejects privacy drift", ()
   });
 
   assert.equal(validate(exported), true, JSON.stringify(validate.errors));
+  assert.equal(exported.$schema, "https://navesz.github.io/constellation/contracts/export-schema-2.json");
+  // Files made before that address existed name the private deployment.
+  assert.equal(validate({ ...exported, $schema: FORMER_AUDIT_EXPORT_SCHEMA_URL }), true);
   assert.equal(validate({ ...exported, version: 1 }), false);
   assert.equal(validate({ ...exported, $schema: "https://example.test/schema" }), false);
   assert.equal(validate({ ...exported, history: [] }), false);

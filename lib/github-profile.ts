@@ -1,3 +1,5 @@
+import { GitHubRequestError } from "./github-request.ts";
+
 export type ParsedAchievement = {
   name: string;
   slug: string;
@@ -9,6 +11,12 @@ export const GITHUB_LOGIN_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9
 export function normalizeGitHubLogin(value: string | null | undefined) {
   const normalized = value?.trim().replace(/^@/, "") ?? "";
   return GITHUB_LOGIN_PATTERN.test(normalized) ? normalized : null;
+}
+
+/** What a person types in a form: a login, with or without its @, or the address of a profile. */
+export function loginFromInput(value: string | null | undefined) {
+  const [, name] = value?.trim().match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/@?([^/?#\s]+)/i) ?? [];
+  return normalizeGitHubLogin(name ?? value);
 }
 
 export function githubAchievementDetailUrl(login: string, slug: string) {
@@ -110,4 +118,21 @@ export function parseVisibleAchievements(html: string, profileLogin?: string): P
   }
 
   return [...bySlug.values()];
+}
+
+/**
+ * The badges on the page of a profile. GitHub also answers 200 with pages that are not a
+ * profile, such as a request to sign in, and those say nothing about its badges.
+ */
+export function readVisibleAchievements(html: string, login: string): ParsedAchievement[] {
+  if (!normalizeGitHubLogin(login)) throw new GitHubRequestError("invalid-response");
+  const mark = html.match(/<meta\b[^>]*\bproperty\s*=\s*["']profile:username["'][^>]*>/i)?.[0];
+  const owner = mark?.match(/\bcontent\s*=\s*["']([^"']*)["']/i)?.[1];
+  if (owner?.toLowerCase() !== login.toLowerCase()) throw new GitHubRequestError("invalid-response", 200);
+
+  const achievements = parseVisibleAchievements(html, login);
+  // Links to its badges that cannot be read mean that the page changed, not that there are none.
+  const linked = new RegExp(`/${login}\\?[^"'\\s]*\\bachievement=`, "i").test(html);
+  if (!achievements.length && linked) throw new GitHubRequestError("invalid-response", 200);
+  return achievements;
 }

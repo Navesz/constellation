@@ -2,11 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildProfileComparisonPath,
-  compareProfiles,
-  comparisonAchievementLabel,
+  compareProfiles as compareProfilesIn,
+  comparisonAchievementLabel as comparisonAchievementLabelIn,
   profileComparisonCsvFilename,
-  serializeProfileComparisonCsv,
+  serializeProfileComparisonCsv as serializeProfileComparisonCsvIn,
 } from "../lib/profile-comparison.ts";
+
+// These assertions are the Portuguese of before the English version, unchanged.
+const compareProfiles = (primary, secondary) => compareProfilesIn(primary, secondary, "pt-BR");
+const comparisonAchievementLabel = (state) => comparisonAchievementLabelIn(state, "pt-BR");
+const serializeProfileComparisonCsv = (primary, secondary, comparison) =>
+  serializeProfileComparisonCsvIn(primary, secondary, comparison, "pt-BR");
 
 function achievement(slug, unlocked, overrides = {}) {
   return {
@@ -47,11 +53,11 @@ test("builds an ordered comparison route and rejects ambiguous pairs", () => {
   );
   assert.throws(
     () => buildProfileComparisonPath("octocat", "OCTOCAT"),
-    /dois logins válidos e diferentes/,
+    /two valid, different logins/,
   );
   assert.throws(
     () => buildProfileComparisonPath("-invalid", "hubot"),
-    /dois logins válidos e diferentes/,
+    /two valid, different logins/,
   );
 });
 
@@ -134,6 +140,22 @@ test("summarizes shared and profile-exclusive visible achievements", () => {
   assert.equal(comparison.achievements.length, 3);
 });
 
+test("does not count shared badges when those of one profile were not read", () => {
+  const unread = audit({
+    visibleAchievementCount: null,
+    achievements: ["quickdraw", "pull-shark"].map((slug) =>
+      achievement(slug, false, { badgeStatus: "unavailable", measurementKind: "unavailable", current: null })),
+  });
+  for (const [primary, secondary] of [[audit(), unread], [unread, audit()], [unread, unread]]) {
+    const { sharedUnlocked, primaryOnlyUnlocked, secondaryOnlyUnlocked, achievements } = compareProfiles(primary, secondary);
+    assert.deepEqual([sharedUnlocked, primaryOnlyUnlocked, secondaryOnlyUnlocked], [null, null, null]);
+    assert.equal(achievements.length, 2);
+  }
+
+  const none = audit({ visibleAchievementCount: 0, achievements: [achievement("quickdraw", false)] });
+  assert.equal(compareProfiles(none, none).sharedUnlocked, 0);
+});
+
 test("does not format a private achievement counter as zero progress", () => {
   const comparison = compareProfiles(
     audit({ achievements: [achievement("quickdraw", false, { current: null })] }),
@@ -144,6 +166,17 @@ test("does not format a private achievement counter as zero progress", () => {
   assert.equal(quickdraw.primary.current, null);
   assert.equal(quickdraw.primary.measurementKind, "not-public");
   assert.equal(comparisonAchievementLabel(quickdraw.primary), "Progresso não público");
+});
+
+test("writes a measured count the way the rest of the page does", () => {
+  assert.equal(
+    comparisonAchievementLabel({
+      ...achievement("starstruck", false, { measurementKind: "measured" }),
+      current: 2700,
+      nextThreshold: 4096,
+    }),
+    "2.700 de 4.096",
+  );
 });
 
 test("does not present a historical achievement as future progress", () => {
@@ -203,6 +236,6 @@ test("exports metrics and achievement states as a spreadsheet-safe comparison", 
   );
   assert.equal(
     profileComparisonCsvFilename("???", "hubot", "invalid"),
-    "constellation-comparison-perfil-vs-hubot-export.csv",
+    "constellation-comparison-profile-vs-hubot-export.csv",
   );
 });

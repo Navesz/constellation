@@ -2,14 +2,16 @@ import type { AuditResponse } from "./achievements.ts";
 import { isAuditResponse } from "./audit-contract.ts";
 import { constellationExportFilename } from "./export-filename.ts";
 import { normalizeGitHubLogin } from "./github-profile.ts";
-import { PUBLIC_SITE_URL } from "./site.ts";
+import { APP_ROOT_PATHS, PAGES_SITE_URL, PUBLIC_SITE_URL, SCHEMA_URLS } from "./site.ts";
 
 export const AUDIT_EXPORT_FORMAT = "constellation-audit";
 export const AUDIT_EXPORT_VERSION = 2;
 export const AUDIT_EXPORT_SCHEMA_PATH = "/api/export/schema/2";
 export const LEGACY_AUDIT_EXPORT_SCHEMA_PATH = "/api/export/schema/1";
-export const AUDIT_EXPORT_SCHEMA_URL =
-  `${PUBLIC_SITE_URL}${AUDIT_EXPORT_SCHEMA_PATH}`;
+export const AUDIT_EXPORT_SCHEMA_URL = SCHEMA_URLS.export;
+/** What files carried before the schema had a public address. They are still valid. */
+export const FORMER_AUDIT_EXPORT_SCHEMA_URL = `${PUBLIC_SITE_URL}${AUDIT_EXPORT_SCHEMA_PATH}`;
+const EXPORT_SCHEMA_URLS: readonly unknown[] = [AUDIT_EXPORT_SCHEMA_URL, FORMER_AUDIT_EXPORT_SCHEMA_URL];
 
 export type AuditDataExport = {
   $schema: typeof AUDIT_EXPORT_SCHEMA_URL;
@@ -37,8 +39,7 @@ export type ParsedAuditDataExport = {
   data: AuditDataExport;
 };
 
-export const INVALID_AUDIT_EXPORT_MESSAGE =
-  "O arquivo não é uma exportação válida do Constellation.";
+export const INVALID_AUDIT_EXPORT_MESSAGE = "This file is not a valid Constellation export.";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -85,7 +86,7 @@ function validAuditShareUrl(
   const login = url.searchParams.get("login");
   const comparison = url.searchParams.get("compare");
 
-  return url.pathname === "/"
+  return APP_ROOT_PATHS.includes(url.pathname)
     && url.username === ""
     && url.password === ""
     && url.hash === ""
@@ -106,11 +107,11 @@ export function buildAuditShareUrl(
   const primary = normalizeGitHubLogin(primaryLogin);
   const comparison = comparisonLogin ? normalizeGitHubLogin(comparisonLogin) : null;
   if (!webUrl(baseUrl) || !primary || (comparisonLogin && !comparison)) {
-    throw new Error("Não foi possível criar uma rota compartilhável válida.");
+    throw new Error("A valid shareable address could not be created.");
   }
 
   const url = new URL(baseUrl);
-  url.pathname = "/";
+  if (!APP_ROOT_PATHS.includes(url.pathname)) url.pathname = "/";
   url.search = "";
   url.hash = "";
   url.username = "";
@@ -122,7 +123,10 @@ export function buildAuditShareUrl(
 
 export function isOfficialAuditShareUrl(value: string) {
   try {
-    return new URL(value).origin === new URL(PUBLIC_SITE_URL).origin;
+    const url = new URL(value);
+    // github.io hosts other projects of the same account, so the path counts there.
+    return url.origin === new URL(PUBLIC_SITE_URL).origin
+      || `${url.origin}${url.pathname}` === `${PAGES_SITE_URL}/`;
   } catch {
     return false;
   }
@@ -152,7 +156,7 @@ export function parseAuditDataExport(value: unknown): ParsedAuditDataExport | nu
 
   if (!isCurrent && !isLegacy) return null;
   if (!hasExactKeys(value, isCurrent ? ["$schema", ...commonKeys] : commonKeys)) return null;
-  if (isCurrent && value.$schema !== AUDIT_EXPORT_SCHEMA_URL) return null;
+  if (isCurrent && !EXPORT_SCHEMA_URLS.includes(value.$schema)) return null;
   if (
     value.format !== AUDIT_EXPORT_FORMAT ||
     !validDate(value.exportedAt) ||
@@ -205,7 +209,7 @@ export function buildAuditDataExport({
 }: AuditDataExportOptions): AuditDataExport {
   const comparisonAudit = comparison ?? null;
   if (!validAuditShareUrl(shareUrl, audit.profile.login, comparisonAudit?.profile.login)) {
-    throw new Error("A rota compartilhável não corresponde aos perfis exportados.");
+    throw new Error("The shareable address does not match the exported profiles.");
   }
 
   return {

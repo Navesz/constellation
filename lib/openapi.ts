@@ -1,4 +1,5 @@
 import { AUDIT_SCHEMA_VERSION } from "./achievements.ts";
+import { DEFAULT_LOCALE, LANGUAGE_PARAMETER, LOCALE_PARAMETER } from "./i18n/locale.ts";
 import { AUDIT_SCHEMA_LINK_HEADER, AUDIT_SCHEMA_PATH } from "./audit-schema.ts";
 import {
   AUDIT_EXPORT_SCHEMA_PATH,
@@ -6,7 +7,7 @@ import {
   LEGACY_AUDIT_EXPORT_SCHEMA_PATH,
 } from "./audit-export.ts";
 import { AUDIT_EXPORT_SCHEMA_ALIAS_PATH } from "./audit-export-schema.ts";
-import { PUBLIC_SITE_URL } from "./site.ts";
+import { PAGES_SITE_URL, PUBLIC_SITE_URL, SCHEMA_URLS } from "./site.ts";
 
 export { PUBLIC_SITE_URL } from "./site.ts";
 export const OPENAPI_PATH = "/api/openapi.json";
@@ -192,7 +193,10 @@ export const openApiDocument = {
       "Public, read-only GitHub profile audits with explicit source diagnostics and versioned response contracts.",
   },
   jsonSchemaDialect: "https://json-schema.org/draft/2020-12/schema",
-  servers: [{ url: PUBLIC_SITE_URL, description: "Private Constellation deployment" }],
+  servers: [
+    { url: "http://localhost:3000", description: "A copy of the project started with npm run dev" },
+    { url: PUBLIC_SITE_URL, description: "Private deployment; it asks for a login" },
+  ],
   tags: [
     { name: "Audit", description: "Public GitHub profile observations." },
     { name: "Contract", description: "Machine-readable API contracts." },
@@ -230,6 +234,18 @@ export const openApiDocument = {
               pattern: "^[0-9a-z]+$",
             },
           },
+          {
+            name: LANGUAGE_PARAMETER,
+            in: "query",
+            required: false,
+            description:
+              "Language of the sentences in the response, errors included. Numbers and shape do not change.",
+            schema: {
+              type: "string",
+              enum: Object.values(LOCALE_PARAMETER),
+              default: LOCALE_PARAMETER[DEFAULT_LOCALE],
+            },
+          },
         ],
         responses: {
           "200": {
@@ -248,7 +264,7 @@ export const openApiDocument = {
             },
             content: {
               "application/json": {
-                schema: { $ref: `${PUBLIC_SITE_URL}${AUDIT_SCHEMA_PATH}` },
+                schema: { $ref: SCHEMA_URLS.audit },
               },
             },
           },
@@ -413,6 +429,6 @@ export const openApiDocument = {
   },
   externalDocs: {
     description: "Constellation integration guide",
-    url: `${PUBLIC_SITE_URL}${API_DOCS_PATH}`,
+    url: `${PAGES_SITE_URL}${API_DOCS_PATH}/`,
   },
 } as const;

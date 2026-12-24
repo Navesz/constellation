@@ -54,7 +54,7 @@ function parsedExport(sourceVersion = 2) {
 }
 
 test("rebuilds portable Markdown, HTML and normalized JSON from a validated export", () => {
-  const artifacts = buildAuditExportArtifacts(parsedExport());
+  const artifacts = buildAuditExportArtifacts(parsedExport(), "pt-BR");
 
   assert.deepEqual(
     artifacts.map(({ format, filename, mimeType }) => ({ format, filename, mimeType })),
@@ -103,7 +103,7 @@ test("rebuilds portable Markdown, HTML and normalized JSON from a validated expo
 });
 
 test("offers a current-version replacement for a validated legacy export", () => {
-  const artifacts = buildAuditExportArtifacts(parsedExport(1));
+  const artifacts = buildAuditExportArtifacts(parsedExport(1), "pt-BR");
   const jsonArtifact = artifacts.find((artifact) => artifact.format === "json");
 
   assert.equal(jsonArtifact?.label, "Atualizar para JSON v2");

@@ -1,4 +1,5 @@
 import { AUDIT_SCHEMA_VERSION } from "./achievements.ts";
+import { SCHEMA_URLS } from "./site.ts";
 
 export const AUDIT_SCHEMA_PATH = "/api/audit/schema/2";
 export const AUDIT_SCHEMA_LINK_HEADER =
@@ -14,7 +15,7 @@ const nullableStringSchema = {
 
 export const auditResponseJsonSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
-  $id: "https://constellation-profile.leonardonavesworking.chatgpt.site/api/audit/schema/2",
+  $id: SCHEMA_URLS.audit,
   title: "Constellation audit response v2",
   description: "A public GitHub profile audit produced by Constellation.",
   type: "object",

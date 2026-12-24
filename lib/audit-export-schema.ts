@@ -1,14 +1,11 @@
-import { AUDIT_SCHEMA_PATH } from "./audit-schema.ts";
 import {
   AUDIT_EXPORT_FORMAT,
   AUDIT_EXPORT_SCHEMA_URL,
   AUDIT_EXPORT_VERSION,
-  LEGACY_AUDIT_EXPORT_SCHEMA_PATH,
+  FORMER_AUDIT_EXPORT_SCHEMA_URL,
 } from "./audit-export.ts";
-import { PUBLIC_SITE_URL } from "./site.ts";
+import { SCHEMA_URLS } from "./site.ts";
 
-const auditSchemaUrl = `${PUBLIC_SITE_URL}${AUDIT_SCHEMA_PATH}`;
-const legacyExportSchemaUrl = `${PUBLIC_SITE_URL}${LEGACY_AUDIT_EXPORT_SCHEMA_PATH}`;
 const commonProperties = {
   format: { const: AUDIT_EXPORT_FORMAT },
   exportedAt: { type: "string", format: "date-time" },
@@ -27,9 +24,9 @@ const commonProperties = {
       includesLocalHistory: { const: false },
     },
   },
-  primary: { $ref: auditSchemaUrl },
+  primary: { $ref: SCHEMA_URLS.audit },
   comparison: {
-    anyOf: [{ $ref: auditSchemaUrl }, { type: "null" }],
+    anyOf: [{ $ref: SCHEMA_URLS.audit }, { type: "null" }],
   },
 } as const;
 
@@ -45,7 +42,7 @@ const commonRequired = [
 
 export const legacyAuditExportJsonSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
-  $id: legacyExportSchemaUrl,
+  $id: SCHEMA_URLS.legacyExport,
   title: "Constellation audit export v1",
   description: "Legacy public-data export produced by Constellation before self-describing files.",
   type: "object",
@@ -66,7 +63,7 @@ export const auditExportJsonSchema = {
   additionalProperties: false,
   required: ["$schema", ...commonRequired],
   properties: {
-    $schema: { const: AUDIT_EXPORT_SCHEMA_URL },
+    $schema: { enum: [AUDIT_EXPORT_SCHEMA_URL, FORMER_AUDIT_EXPORT_SCHEMA_URL] },
     ...commonProperties,
     version: { const: AUDIT_EXPORT_VERSION },
   },

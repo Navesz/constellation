@@ -2,15 +2,13 @@ import { isActionableAchievement, type AchievementProgress } from "./achievement
 
 export type AchievementFilter = "all" | "visible" | "actionable" | "historical" | "withoutPublicCounter";
 
-export const ACHIEVEMENT_FILTER_OPTIONS: ReadonlyArray<{
-  id: AchievementFilter;
-  label: string;
-}> = [
-  { id: "all", label: "Todas" },
-  { id: "visible", label: "Visíveis" },
-  { id: "actionable", label: "Próximo marco" },
-  { id: "historical", label: "Históricas" },
-  { id: "withoutPublicCounter", label: "Sem contador público" },
+/** In the order they are offered; their names are in lib/i18n. */
+export const ACHIEVEMENT_FILTERS: readonly AchievementFilter[] = [
+  "all",
+  "visible",
+  "actionable",
+  "historical",
+  "withoutPublicCounter",
 ];
 
 function hasNoPublicCounter(achievement: AchievementProgress) {
@@ -34,10 +32,14 @@ export function filterAchievements(
   return achievements;
 }
 
-export function countAchievementFilters(achievements: AchievementProgress[]): Record<AchievementFilter, number> {
+/** How many each filter shows; null for the visible ones when the badges were not read. */
+export function countAchievementFilters(
+  achievements: AchievementProgress[],
+): Record<AchievementFilter, number | null> {
+  const badgesRead = achievements.every((achievement) => achievement.badgeStatus !== "unavailable");
   return {
     all: achievements.length,
-    visible: achievements.filter((achievement) => achievement.unlocked).length,
+    visible: badgesRead ? achievements.filter((achievement) => achievement.unlocked).length : null,
     actionable: achievements.filter(isActionableAchievement).length,
     historical: achievements.filter((achievement) => achievement.earningStatus === "historical").length,
     withoutPublicCounter: achievements.filter(hasNoPublicCounter).length,

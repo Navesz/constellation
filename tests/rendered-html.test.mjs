@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { foreignTo } from "./dictionary.mjs";
 
 async function loadWorker() {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
@@ -62,14 +64,95 @@ test("server-renders the finished Constellation experience", async () => {
 
   const html = await response.text();
   assert.match(html, /<title>Constellation — GitHub Profile Observatory<\/title>/i);
-  assert.match(html, /Transforme sinais do GitHub em uma rota clara\./);
-  assert.match(html, /observatório de perfil/);
-  assert.match(html, /Somente dados públicos/);
-  assert.match(html, /href="\/docs"[^>]*>Guia da API/);
-  assert.match(html, /class="skip-link" href="#main-content">Pular para o conteúdo principal/);
-  assert.match(html, /<h1 id="main-content" tabindex="-1">Transforme sinais/);
+  assert.match(html, /<meta property="og:description" content="The sky map of any GitHub profile: every public repository/);
+  assert.match(html, /<form class="search" action="\/"/);
+  assert.match(html, /href="\/\?login=torvalds"/);
+  assert.match(html, /href="\/docs"[^>]*>API guide/);
+  assert.match(html, /class="skip-link" href="#main-content">Skip to the main content/);
+  assert.match(html, /<h1 id="main-content" tabindex="-1">Every repository, a star\./);
   assert.match(html, /\/og\.png/);
+  // :root derives --mono from the font variables, so <html> itself must carry them.
+  assert.match(html, /<html lang="en" class="[^"]+ [^"]+">/);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|Your site is taking shape/i);
+});
+
+async function pageText(path) {
+  const worker = await loadWorker();
+  const response = await worker.fetch(
+    new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }),
+    environment,
+    executionContext,
+  );
+  assert.equal(response.status, 200);
+  // Scripts carry both dictionaries; only what a person reads counts here.
+  return (await response.text())
+    .replaceAll(/<script\b[\s\S]*?<\/script>/g, "")
+    .replaceAll(/<style\b[\s\S]*?<\/style>/g, "")
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&quot;", '"');
+}
+
+test("renders each page in the language of its address, with no sentence of the other", async () => {
+  for (const [path, locale, words] of [
+    ["/", "en", /Public data only\./],
+    ["/?lang=en", "en", /Or try an example/],
+    ["/?lang=pt", "pt-BR", /Cada repositório, uma estrela\.[\s\S]*Somente dados públicos/],
+    ["/?login=octocat&lang=pt-BR", "pt-BR", /O mapa do céu de qualquer perfil do GitHub/],
+    ["/docs", "en", /Integrate the observatory without guessing the contract\./],
+    ["/docs?lang=pt", "pt-BR", /Integre o observatório sem adivinhar o contrato\./],
+  ]) {
+    const sent = await pageText(path);
+    // React streams a long page after its English fallback; the last <main> is the one that stays.
+    const html = sent.slice(sent.lastIndexOf("<main"));
+    assert.match(html, words, path);
+    assert.match(html, new RegExp(`<main[^>]* lang="${locale}"`), path);
+    assert.deepEqual(foreignTo(locale, html), [], path);
+  }
+});
+
+test("offers the other language by its own name, in an address that works by itself", async () => {
+  const english = await pageText("/?login=octocat");
+  assert.match(english, /<a class="nav-link" href="\?login=octocat&amp;lang=pt" hrefLang="pt-BR" lang="pt-BR">Português<\/a>/i);
+  const portuguese = await pageText("/?login=octocat&lang=pt");
+  assert.match(portuguese, /<a class="nav-link" href="\?login=octocat&amp;lang=en" hrefLang="en" lang="en">English<\/a>/i);
+});
+
+test("announces a favicon and serves it as an image", async () => {
+  const worker = await loadWorker();
+  const page = await worker.fetch(
+    new Request("http://localhost/", { headers: { accept: "text/html" } }),
+    environment,
+    executionContext,
+  );
+  const link = (await page.text()).match(/<link[^>]*rel="icon"[^>]*>/)?.[0] ?? "";
+  const href = link.match(/href="([^"]+)"/)?.[1];
+
+  assert.match(link, /type="image\/svg\+xml"/);
+  assert.ok(href);
+  const icon = await worker.fetch(
+    new Request(new URL(href, "http://localhost/")),
+    environment,
+    executionContext,
+  );
+  assert.equal(icon.status, 200);
+  assert.match(icon.headers.get("content-type") ?? "", /^image\/svg\+xml\b/);
+  assert.match(await icon.text(), /^<svg\b/);
+});
+
+test("describes a social image that is light and has the announced size", async () => {
+  const image = await readFile(new URL("../public/og.png", import.meta.url));
+  assert.ok(image.byteLength < 300_000, `og.png has ${image.byteLength} bytes`);
+
+  const worker = await loadWorker();
+  const response = await worker.fetch(
+    new Request("http://localhost/", { headers: { accept: "text/html" } }),
+    environment,
+    executionContext,
+  );
+  const html = await response.text();
+  // Width and height sit at fixed offsets of the PNG header.
+  assert.match(html, new RegExp(`property="og:image:width" content="${image.readUInt32BE(16)}"`));
+  assert.match(html, new RegExp(`property="og:image:height" content="${image.readUInt32BE(20)}"`));
 });
 
 test("does not reflect an untrusted forwarded host into social metadata", async () => {
@@ -224,7 +307,7 @@ test("serves the OpenAPI entry document with long-lived caching", async () => {
   assert.equal(description.paths["/api/audit"].get.operationId, "getProfileAudit");
   assert.equal(
     description.paths["/api/audit"].get.responses["200"].content["application/json"].schema.$ref,
-    "https://constellation-profile.leonardonavesworking.chatgpt.site/api/audit/schema/2",
+    "https://navesz.github.io/constellation/contracts/audit-schema-2.json",
   );
 });
 
@@ -281,29 +364,29 @@ test("server-renders a human integration guide next to the machine contracts", a
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<title>Guia da API — Constellation<\/title>/i);
-  assert.match(html, /Integre o observatório sem adivinhar o contrato\./);
-  assert.match(html, /class="skip-link" href="#main-content">Pular para o conteúdo principal/);
-  assert.match(html, /<h1 id="main-content" tabindex="-1">Integre o observatório/);
+  assert.match(html, /<title>API guide — Constellation<\/title>/i);
+  assert.match(html, /<h1 id="main-content" tabindex="-1">Integrate the observatory/);
+  assert.match(html, /class="skip-link" href="#main-content">Skip to the main content/);
   assert.match(html, /\/api\/audit\?login=octocat/);
   assert.match(html, /\/api\/audit\/schema\/2/);
   assert.match(html, /\/api\/export\/schema\/2/);
-  assert.match(html, /Confirme o arquivo antes de confiar nele\./);
-  assert.match(html, /Escolher exportação \.json/);
-  assert.match(html, /Leitura local · sem upload/);
-  assert.match(html, /reconstruir Markdown, HTML e JSON normalizado localmente/);
-  assert.match(html, /somente a origem oficial se torna um link direto/);
+  assert.match(html, /Check the file before you trust it\./);
+  assert.match(html, /Choose a \.json export/);
+  assert.match(html, /Read locally · no upload/);
+  assert.match(html, /rebuild Markdown, HTML and normalized JSON locally/);
+  assert.match(html, /only the official origin becomes a direct link/);
   assert.match(html, /\/api\/openapi\.json/);
-  assert.match(html, /If-None-Match/);
-  assert.match(html, /X-Constellation-Request-Id/);
+  assert.match(html, /<code>If-None-Match<\/code>/);
+  assert.match(html, /<code>X-Constellation-Request-Id<\/code>/);
   assert.match(html, /GET · HEAD/);
-  assert.match(html, /Método não permitido/);
+  assert.match(html, /Method not allowed/);
   assert.match(html, /\/api\/status/);
-  assert.match(html, /Saúde sem gastar uma consulta externa\./);
+  assert.match(html, /Health without spending an external request\./);
   assert.match(html, /Retry-After/);
-  assert.match(html, /Origem canônica/);
-  assert.match(html, /Navegação defensiva/);
-  assert.match(html, /Sem spam/);
+  assert.match(html, /<strong>Canonical origin:<\/strong>/);
+  assert.match(html, /Defensive browsing/);
+  assert.match(html, /No spam/);
+  assert.match(html, /<code>lang=pt<\/code>/);
 });
 
 test("answers CORS preflight consistently for the public API routes", async () => {
@@ -427,8 +510,16 @@ test("rejects an invalid GitHub login before making an external request", async 
   assert.equal(response.headers.get("link"), publicApiLinkHeader);
   publicRequestId(response);
   assert.deepEqual(await response.json(), {
-    error: "Informe um usuário válido do GitHub.",
+    error: "Enter a valid GitHub username.",
   });
+
+  const portuguese = await worker.fetch(
+    new Request("http://localhost/api/audit?login=-invalid&lang=pt"),
+    environment,
+    executionContext,
+  );
+  assert.equal(portuguese.status, 400);
+  assert.deepEqual(await portuguese.json(), { error: "Informe um usuário válido do GitHub." });
 });
 
 test("rejects unbounded cache keys before making an external request", async (context) => {
@@ -448,6 +539,8 @@ test("rejects unbounded cache keys before making an external request", async (co
     "http://localhost/api/audit?login=octocat&refresh=invalid/token",
     "http://localhost/api/audit?login=octocat&nonce=random",
     "http://localhost/api/audit?login=octocat&login=hubot",
+    "http://localhost/api/audit?login=octocat&lang=fr",
+    "http://localhost/api/audit?login=octocat&lang=pt&lang=en",
   ];
 
   for (const url of rejectedUrls) {
@@ -517,19 +610,33 @@ test("returns an honest partial audit when secondary GitHub sources fail", async
     repositories: "unavailable",
   });
   assert.deepEqual(audit.sourceDiagnostics, {
-    achievements: { reason: "upstream-error", message: "GitHub respondeu com erro" },
-    mergedPullRequests: { reason: "upstream-error", message: "GitHub respondeu com erro" },
-    repositories: { reason: "upstream-error", message: "GitHub respondeu com erro" },
+    achievements: { reason: "upstream-error", message: "GitHub answered with an error" },
+    mergedPullRequests: { reason: "upstream-error", message: "GitHub answered with an error" },
+    repositories: { reason: "upstream-error", message: "GitHub answered with an error" },
   });
   assert.equal(audit.visibleAchievementCount, null);
   assert.equal(audit.metrics.mergedPullRequests, null);
   assert.equal(audit.metrics.topRepository, null);
   assert.equal(audit.warnings.length, 3);
-  assert.ok(audit.warnings.every((warning) => warning.includes("Motivo: GitHub respondeu com erro.")));
+  assert.ok(audit.warnings.every((warning) => warning.includes("Reason: GitHub answered with an error.")));
 
   const quickdraw = audit.achievements.find((item) => item.slug === "quickdraw");
   assert.equal(quickdraw.badgeStatus, "unavailable");
-  assert.equal(quickdraw.progressLabel, "estado temporariamente indisponível");
+  assert.equal(quickdraw.progressLabel, "state unavailable");
+
+  const translated = await worker.fetch(
+    new Request("http://localhost/api/audit?login=octocat&lang=pt"),
+    environment,
+    executionContext,
+  );
+  const portuguese = await translated.json();
+  assert.deepEqual(portuguese.sources, audit.sources);
+  assert.equal(portuguese.sourceDiagnostics.repositories.message, "GitHub respondeu com erro");
+  assert.ok(portuguese.warnings.every((warning) => warning.includes("Motivo: GitHub respondeu com erro.")));
+  assert.equal(
+    portuguese.achievements.find((item) => item.slug === "quickdraw").progressLabel,
+    "estado temporariamente indisponível",
+  );
 });
 
 test("keeps the public profile lookup as the required source", async (context) => {
@@ -552,7 +659,7 @@ test("keeps the public profile lookup as the required source", async (context) =
 
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), {
-    error: "Perfil não encontrado no GitHub.",
+    error: "Profile not found on GitHub.",
   });
   assert.equal(requestCount, 1);
 });
@@ -582,7 +689,7 @@ test("reports a required-profile rate limit without starting secondary lookups",
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
   assert.equal(response.headers.get("retry-after"), "Sun, 01 Jan 2040 00:00:00 GMT");
   assert.deepEqual(await response.json(), {
-    error: "O GitHub limitou novas consultas. Tente novamente após 2040-01-01 00:00:00 UTC.",
+    error: "GitHub limited new requests. Try again after 2040-01-01 00:00:00 UTC.",
     retryAt: "2040-01-01T00:00:00.000Z",
   });
   assert.equal(requestCount, 1);
@@ -617,6 +724,7 @@ test("returns official context for a visible historical achievement", async (con
     }
     if (url === "https://github.com/octocat") {
       return new Response(`
+        <meta property="profile:username" content="octocat" />
         <a href="/octocat?achievement=mars-2020-contributor&amp;tab=achievements">
           <img alt="Achievement: Mars 2020 Contributor">
         </a>
@@ -642,13 +750,14 @@ test("returns official context for a visible historical achievement", async (con
   assert.equal(historical.catalogStatus, "modeled");
   assert.equal(historical.earningStatus, "historical");
   assert.equal(historical.nextThreshold, null);
-  assert.equal(historical.progressLabel, "reconhecimento histórico confirmado");
+  assert.equal(historical.progressLabel, "historical recognition confirmed");
   assert.match(historical.documentationUrl, /^https:\/\/docs\.github\.com\//);
 });
 
 test("selects the top repository from a star-sorted search across the full profile", async (context) => {
   const originalFetch = globalThis.fetch;
   const requestedUrls = [];
+  let page = '<meta property="profile:username" content="prolific-user" />';
   context.after(() => {
     globalThis.fetch = originalFetch;
   });
@@ -691,7 +800,7 @@ test("selects the top repository from a star-sorted search across the full profi
     if (url.startsWith("https://api.github.com/search/issues")) {
       return Response.json({ total_count: 17 });
     }
-    if (url === "https://github.com/prolific-user") return new Response("");
+    if (url === "https://github.com/prolific-user") return new Response(page);
 
     return new Response("Unexpected request", { status: 500 });
   };
@@ -717,8 +826,19 @@ test("selects the top repository from a star-sorted search across the full profi
     mergedPullRequests: null,
     repositories: null,
   });
+  assert.equal(audit.visibleAchievementCount, 0);
   assert.equal(
     requestedUrls.some((url) => url.includes("/users/prolific-user/repos")),
     false,
   );
+
+  // A page that is not the profile says nothing about its badges, least of all that there are none.
+  page = "<title>Sign in to GitHub</title>";
+  const signedOut = await (await worker.fetch(
+    new Request("http://localhost/api/audit?login=prolific-user"),
+    environment,
+    executionContext,
+  )).json();
+  assert.equal(signedOut.visibleAchievementCount, null);
+  assert.equal(signedOut.sourceDiagnostics.achievements.reason, "invalid-response");
 });

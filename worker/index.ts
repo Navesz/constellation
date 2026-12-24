@@ -1,4 +1,7 @@
-/** Cloudflare Worker entry point for the vinext-starter template. */
+/**
+ * Cloudflare Worker entry point: answers image resizing requests, hands every
+ * other request to the app and adds the security and request-id headers.
+ */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
 import { withPublicApiRequestId } from "../lib/public-api";
@@ -6,7 +9,6 @@ import { withSecurityHeaders } from "../lib/security-headers";
 
 interface Env {
   ASSETS: Fetcher;
-  DB: D1Database;
   IMAGES: {
     input(stream: ReadableStream): {
       transform(options: Record<string, unknown>): {

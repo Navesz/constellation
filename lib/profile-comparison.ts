@@ -1,5 +1,7 @@
-import type { AchievementProgress } from "./achievements";
+import type { AchievementProgress } from "./achievements.ts";
 import { normalizeGitHubLogin } from "./github-profile.ts";
+import type { Locale } from "./i18n/locale.ts";
+import { wordsFor } from "./i18n/words.ts";
 
 export type ComparisonMetricId =
   | "visibleAchievements"
@@ -38,9 +40,10 @@ export type ComparisonAchievement = {
 export type ProfileComparison = {
   metrics: ComparisonMetric[];
   achievements: ComparisonAchievement[];
-  sharedUnlocked: number;
-  primaryOnlyUnlocked: string[];
-  secondaryOnlyUnlocked: string[];
+  /** Null when the badges of a profile were not read: nobody knows what the two share. */
+  sharedUnlocked: number | null;
+  primaryOnlyUnlocked: string[] | null;
+  secondaryOnlyUnlocked: string[] | null;
 };
 
 type ComparableAudit = {
@@ -77,7 +80,7 @@ export function buildProfileComparisonPath(
   const primary = normalizeGitHubLogin(primaryLogin);
   const secondary = normalizeGitHubLogin(secondaryLogin);
   if (!primary || !secondary || primary.toLowerCase() === secondary.toLowerCase()) {
-    throw new Error("A comparação exige dois logins válidos e diferentes.");
+    throw new Error("A comparison needs two valid, different logins.");
   }
 
   const parameters = new URLSearchParams({
@@ -88,7 +91,7 @@ export function buildProfileComparisonPath(
 }
 
 function exportNamePart(value: string) {
-  return value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "perfil";
+  return value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "profile";
 }
 
 export function profileComparisonCsvFilename(
@@ -144,18 +147,17 @@ function achievementState(
       };
 }
 
-export function comparisonAchievementLabel(state: ComparisonAchievementState) {
-  if (state.badgeStatus === "unavailable") return "Fonte indisponível";
+export function comparisonAchievementLabel(state: ComparisonAchievementState, locale: Locale) {
+  const words = wordsFor(locale).comparison.state;
+  if (state.badgeStatus === "unavailable") return words.unavailable;
   if (state.earningStatus === "historical") {
-    return state.unlocked ? "Histórica · visível" : "Evento histórico encerrado";
+    return state.unlocked ? words.historicalVisible : words.historicalClosed;
   }
-  if (state.unlocked) return `Nível ${state.tier}`;
-  if (state.measurementKind === "not-public" || state.current === null) {
-    return "Progresso não público";
-  }
-  if (state.nextThreshold) return `${state.current} de ${state.nextThreshold}`;
-  if (state.measurementKind === "measured") return `${state.current} medidos; selo não visível`;
-  return "Não visível";
+  if (state.unlocked) return words.level(state.tier);
+  if (state.measurementKind === "not-public" || state.current === null) return words.notPublic;
+  if (state.nextThreshold) return words.towards(state.current, state.nextThreshold);
+  if (state.measurementKind === "measured") return words.measured(state.current);
+  return words.notVisible;
 }
 
 function csvCell(value: string | number | null) {
@@ -170,6 +172,7 @@ export function serializeProfileComparisonCsv(
   primaryLogin: string,
   secondaryLogin: string,
   comparison: ProfileComparison,
+  locale: Locale,
 ) {
   const header = [
     "section",
@@ -193,9 +196,9 @@ export function serializeProfileComparisonCsv(
     "achievement",
     achievement.name,
     primaryLogin,
-    comparisonAchievementLabel(achievement.primary),
+    comparisonAchievementLabel(achievement.primary, locale),
     secondaryLogin,
-    comparisonAchievementLabel(achievement.secondary),
+    comparisonAchievementLabel(achievement.secondary, locale),
     null,
   ]);
 
@@ -204,7 +207,12 @@ export function serializeProfileComparisonCsv(
     .join("\r\n")}\r\n`;
 }
 
-export function compareProfiles(primary: ComparableAudit, secondary: ComparableAudit): ProfileComparison {
+export function compareProfiles(
+  primary: ComparableAudit,
+  secondary: ComparableAudit,
+  locale: Locale,
+): ProfileComparison {
+  const { signals } = wordsFor(locale);
   const secondaryBySlug = new Map(secondary.achievements.map((achievement) => [achievement.slug, achievement]));
   const allAchievements = new Map(
     [...primary.achievements, ...secondary.achievements].map((achievement) => [achievement.slug, achievement.name]),
@@ -220,57 +228,29 @@ export function compareProfiles(primary: ComparableAudit, secondary: ComparableA
       secondary: achievementState(secondaryAchievement),
     };
   });
-  const primaryOnlyUnlocked = achievements
-    .filter((achievement) => achievement.primary.unlocked && !achievement.secondary.unlocked)
-    .map((achievement) => achievement.slug);
-  const secondaryOnlyUnlocked = achievements
-    .filter((achievement) => achievement.secondary.unlocked && !achievement.primary.unlocked)
-    .map((achievement) => achievement.slug);
+  const bothRead = primary.visibleAchievementCount !== null && secondary.visibleAchievementCount !== null;
+  const unlockedOn = (onPrimary: boolean, onSecondary: boolean) => (bothRead
+    ? achievements
+        .filter((achievement) =>
+          achievement.primary.unlocked === onPrimary && achievement.secondary.unlocked === onSecondary)
+        .map((achievement) => achievement.slug)
+    : null);
+
+  const compared = (id: ComparisonMetricId, read: (audit: ComparableAudit) => number | null) =>
+    metric(id, signals[id], read(primary), read(secondary));
 
   return {
     metrics: [
-      metric(
-        "visibleAchievements",
-        "conquistas visíveis",
-        primary.visibleAchievementCount,
-        secondary.visibleAchievementCount,
-      ),
-      metric(
-        "mergedPullRequests",
-        "PRs públicos mesclados",
-        primary.metrics.mergedPullRequests,
-        secondary.metrics.mergedPullRequests,
-      ),
-      metric(
-        "topRepositoryStars",
-        "estrelas no melhor projeto",
-        repositoryStars(primary),
-        repositoryStars(secondary),
-      ),
-      metric(
-        "followers",
-        "seguidores",
-        primary.profile.followers,
-        secondary.profile.followers,
-      ),
-      metric(
-        "following",
-        "seguindo",
-        primary.profile.following,
-        secondary.profile.following,
-      ),
-      metric(
-        "publicRepositories",
-        "repositórios públicos",
-        primary.profile.publicRepos,
-        secondary.profile.publicRepos,
-      ),
+      compared("visibleAchievements", (audit) => audit.visibleAchievementCount),
+      compared("mergedPullRequests", (audit) => audit.metrics.mergedPullRequests),
+      compared("topRepositoryStars", repositoryStars),
+      compared("followers", (audit) => audit.profile.followers),
+      compared("following", (audit) => audit.profile.following),
+      compared("publicRepositories", (audit) => audit.profile.publicRepos),
     ],
     achievements,
-    sharedUnlocked: achievements.filter(
-      (achievement) => achievement.primary.unlocked && achievement.secondary.unlocked,
-    ).length,
-    primaryOnlyUnlocked,
-    secondaryOnlyUnlocked,
+    sharedUnlocked: unlockedOn(true, true)?.length ?? null,
+    primaryOnlyUnlocked: unlockedOn(true, false),
+    secondaryOnlyUnlocked: unlockedOn(false, true),
   };
 }

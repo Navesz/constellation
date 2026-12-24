@@ -2,22 +2,25 @@ import {
   ACHIEVEMENT_CATALOG_REVIEWED_AT,
   GITHUB_ACHIEVEMENTS_REFERENCE_URL,
   achievementCriteriaLabel,
-  selectNextMission,
+  selectClosestMilestone,
   type AchievementProgress,
   type AuditResponse,
 } from "./achievements.ts";
 import { buildAuditEvidenceSources } from "./audit-sources.ts";
 import { constellationExportFilename } from "./export-filename.ts";
 import { githubAchievementDetailUrl } from "./github-profile.ts";
+import { formatChange, formatCount } from "./i18n/format.ts";
+import type { Locale } from "./i18n/locale.ts";
+import { wordsFor, type Words } from "./i18n/words.ts";
 import { compareProfiles } from "./profile-comparison.ts";
 
 export type AuditReportOptions = {
+  /** Its own sentences are printed as they are: localizeAudit puts them in the same language. */
   audit: AuditResponse;
   comparison?: AuditResponse | null;
   shareUrl: string;
+  locale: Locale;
 };
-
-const numberFormatter = new Intl.NumberFormat("pt-BR");
 
 function escapeMarkdown(value: string) {
   return value
@@ -27,14 +30,9 @@ function escapeMarkdown(value: string) {
     .trim();
 }
 
-function formatNumber(value: number | null) {
-  return value === null ? "indisponível" : numberFormatter.format(value);
-}
-
-function formatDifference(value: number | null) {
-  if (value === null) return "indisponível";
-  if (value === 0) return "0";
-  return `${value > 0 ? "+" : "−"}${numberFormatter.format(Math.abs(value))}`;
+/** The names of the signals are written for the middle of a sentence. */
+function heading(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function formatGeneratedAt(value: string) {
@@ -43,169 +41,162 @@ function formatGeneratedAt(value: string) {
   return `${date.toISOString().replace("T", " ").replace(".000Z", " UTC")}`;
 }
 
-function achievementStatus(achievement: AchievementProgress) {
-  if (achievement.badgeStatus === "unavailable") return "fonte indisponível";
+export function reportStatus(achievement: AchievementProgress, { report }: Words) {
+  if (achievement.badgeStatus === "unavailable") return report.status.unavailable;
   if (achievement.earningStatus === "historical") {
-    return achievement.unlocked ? "histórica · visível" : "histórica · evento encerrado";
+    return achievement.unlocked ? report.status.historicalVisible : report.status.historicalClosed;
   }
-  if (achievement.unlocked) return `visível · nível ${achievement.tier}`;
-  return "não visível no perfil";
+  return achievement.unlocked ? report.status.visible(achievement.tier) : report.status.notVisible;
 }
 
-function reportAchievement(achievement: AchievementProgress, profileLogin: string) {
-  const details = [
-    achievementStatus(achievement),
-    escapeMarkdown(achievement.progressLabel),
-    escapeMarkdown(achievement.confidenceLabel),
-    escapeMarkdown(achievementCriteriaLabel(achievement)),
+/** The six signals of one profile; null where the source did not answer. */
+export function reportSignals({ metrics, profile, sources, visibleAchievementCount }: AuditResponse, words: Words) {
+  const { signals } = words;
+  return [
+    [signals.visibleAchievements, sources.achievements === "available" ? visibleAchievementCount : null],
+    [signals.mergedPullRequests, sources.mergedPullRequests === "available" ? metrics.mergedPullRequests : null],
+    [signals.topRepositoryStars, sources.repositories === "available" ? metrics.topRepository?.stars ?? 0 : null],
+    [signals.publicRepositories, profile.publicRepos],
+    [signals.followers, profile.followers],
+    [signals.following, profile.following],
+  ].map(([label, value]) => ({ label: heading(label as string), value: value as number | null }));
+}
+
+export function reportWarnings({ audit, comparison }: AuditReportOptions, { report }: Words) {
+  return [
+    ...audit.warnings,
+    ...(comparison?.warnings ?? []).map((warning) =>
+      report.comparisonWarning(comparison?.profile.login ?? "", warning)),
   ];
-  const documentation = achievement.documentationUrl
-    ? ` · [contexto oficial](${achievement.documentationUrl})`
-    : "";
-  const detailUrl = achievement.unlocked
-    ? githubAchievementDetailUrl(profileLogin, achievement.slug)
-    : null;
-  const detail = detailUrl ? ` · [eventos no GitHub](${detailUrl})` : "";
-  return `- **${escapeMarkdown(achievement.name)}** — ${details.join(" · ")}${detail}${documentation}`;
-}
-
-function appendEvidenceTable(lines: string[], audit: AuditResponse, heading: string) {
-  lines.push(
-    "",
-    heading,
-    "",
-    "| Fonte | Método | Estado | Resultado | Evidência |",
-    "| --- | --- | --- | --- | --- |",
-    ...buildAuditEvidenceSources(audit).map((source) => (
-      `| ${escapeMarkdown(source.label)} | ${escapeMarkdown(source.method)} | ${source.status === "available" ? "disponível" : "indisponível"} | ${escapeMarkdown(source.result)} | [${escapeMarkdown(source.urlLabel)}](${source.url}) |`
-    )),
-  );
 }
 
 export function auditReportFilename(login: string, comparisonLogin?: string | null) {
   return constellationExportFilename(login, comparisonLogin, "md");
 }
 
-export function buildAuditMarkdown({ audit, comparison, shareUrl }: AuditReportOptions) {
+export function buildAuditMarkdown(options: AuditReportOptions) {
+  const { audit, comparison, shareUrl, locale } = options;
   const { profile, sources, metrics } = audit;
-  const mission = selectNextMission(audit.achievements);
-  const visibleAchievements = sources.achievements === "available"
-    ? audit.visibleAchievementCount
-    : null;
-  const mergedPullRequests = sources.mergedPullRequests === "available"
-    ? metrics.mergedPullRequests
-    : null;
-  const topRepositoryStars = sources.repositories === "available"
-    ? metrics.topRepository?.stars ?? 0
-    : null;
-  const warnings = [
-    ...audit.warnings,
-    ...(comparison?.warnings.map((warning) => `Comparação @${comparison.profile.login}: ${warning}`) ?? []),
-  ];
+  const words = wordsFor(locale);
+  const { report } = words;
+  const count = (value: number | null) => (value === null ? report.unavailable : formatCount(value, locale));
+  const change = (value: number | null) => (value === null ? report.unavailable : formatChange(value, locale));
+
+  function achievementLine(achievement: AchievementProgress) {
+    const details = [
+      reportStatus(achievement, words),
+      escapeMarkdown(achievement.progressLabel),
+      escapeMarkdown(achievement.confidenceLabel),
+      escapeMarkdown(achievementCriteriaLabel(achievement, locale)),
+    ];
+    const detailUrl = achievement.unlocked
+      ? githubAchievementDetailUrl(profile.login, achievement.slug)
+      : null;
+    if (detailUrl) details.push(`[${report.events}](${detailUrl})`);
+    if (achievement.documentationUrl) details.push(`[${report.context}](${achievement.documentationUrl})`);
+    return `- **${escapeMarkdown(achievement.name)}** — ${details.join(" · ")}`;
+  }
+
+  function evidenceTable(subject: AuditResponse) {
+    return [
+      `| ${report.source} | ${report.method} | ${report.state} | ${report.result} | ${report.evidence} |`,
+      "| --- | --- | --- | --- | --- |",
+      ...buildAuditEvidenceSources(subject, locale).map((source) => (
+        `| ${escapeMarkdown(source.label)} | ${escapeMarkdown(source.method)} | ${source.status === "available" ? report.available : report.unavailable} | ${escapeMarkdown(source.result)} | [${escapeMarkdown(source.urlLabel)}](${source.url}) |`
+      )),
+    ];
+  }
+
+  const milestone = selectClosestMilestone(audit.achievements);
+  const warnings = reportWarnings(options, words);
   const lines = [
     `# Constellation — @${escapeMarkdown(profile.login)}`,
     "",
-    `> Auditoria de sinais públicos gerada em ${formatGeneratedAt(audit.generatedAt)}. O histórico local do navegador não está incluído.`,
+    `> ${report.generated(formatGeneratedAt(audit.generatedAt))}`,
     "",
-    `[Ver perfil no GitHub](${profile.htmlUrl}) · [Abrir auditoria no Constellation](${shareUrl})`,
+    `[${report.openProfile}](${profile.htmlUrl}) · [${report.openAudit}](${shareUrl})`,
     "",
-    "## Sinais públicos",
+    `## ${report.signals}`,
     "",
-    "| Sinal | Valor |",
+    `| ${report.signal} | ${report.value} |`,
     "| --- | ---: |",
-    `| Conquistas visíveis | ${formatNumber(visibleAchievements)} |`,
-    `| PRs públicos mesclados | ${formatNumber(mergedPullRequests)} |`,
-    `| Estrelas no melhor projeto | ${formatNumber(topRepositoryStars)} |`,
-    `| Repositórios públicos | ${formatNumber(profile.publicRepos)} |`,
-    `| Seguidores | ${formatNumber(profile.followers)} |`,
-    `| Seguindo | ${formatNumber(profile.following)} |`,
+    ...reportSignals(audit, words).map(({ label, value }) => `| ${label} | ${count(value)} |`),
   ];
 
   if (sources.repositories === "available" && metrics.topRepository) {
     lines.push(
       "",
-      "## Projeto com mais estrelas",
+      `## ${report.topProject}`,
       "",
       `### [${escapeMarkdown(metrics.topRepository.name)}](${metrics.topRepository.url})`,
       "",
-      `${numberFormatter.format(metrics.topRepository.stars)} estrelas · ${numberFormatter.format(metrics.topRepository.forks)} forks`,
+      `${count(metrics.topRepository.stars)} ${report.stars} · ${count(metrics.topRepository.forks)} ${report.forks}`,
     );
     if (metrics.topRepository.description) {
       lines.push("", escapeMarkdown(metrics.topRepository.description));
     }
   }
 
-  appendEvidenceTable(lines, audit, "## Fontes e método");
+  lines.push("", `## ${report.sources}`, "", ...evidenceTable(audit));
 
   lines.push(
     "",
-    "## Conquistas",
+    `## ${report.achievements}`,
     "",
-    `> Catálogo revisto em ${ACHIEVEMENT_CATALOG_REVIEWED_AT}. O GitHub mantém Achievements em prévia pública e pode alterar critérios. [Contexto oficial](${GITHUB_ACHIEVEMENTS_REFERENCE_URL}).`,
+    `> ${report.catalog(ACHIEVEMENT_CATALOG_REVIEWED_AT)} [${report.officialContext}](${GITHUB_ACHIEVEMENTS_REFERENCE_URL}).`,
     "",
   );
   if (audit.achievements.length > 0) {
-    lines.push(...audit.achievements.map((achievement) => reportAchievement(achievement, profile.login)));
-  } else if (sources.achievements === "unavailable") {
-    lines.push("A fonte de conquistas estava indisponível nesta leitura.");
+    lines.push(...audit.achievements.map(achievementLine));
   } else {
-    lines.push("Nenhuma conquista estava visível no perfil nesta leitura.");
+    lines.push(sources.achievements === "unavailable" ? report.achievementsUnavailable : report.noAchievements);
   }
 
-  lines.push("", "## Próxima missão", "");
-  if (mission) {
+  lines.push("", `## ${report.closest}`, "");
+  if (milestone) {
     lines.push(
-      `**${escapeMarkdown(mission.name)}** — ${escapeMarkdown(mission.progressLabel)}`,
+      `**${escapeMarkdown(milestone.name)}** — ${escapeMarkdown(milestone.progressLabel)}`,
       "",
-      `Próximo marco: ${numberFormatter.format(mission.nextThreshold)}. ${escapeMarkdown(mission.nextAction)}`,
+      report.next(milestone.nextThreshold, escapeMarkdown(milestone.nextAction)),
       "",
-      `_Confiança da leitura: ${escapeMarkdown(mission.confidenceLabel)}._`,
+      `_${report.readingConfidence(escapeMarkdown(milestone.confidenceLabel))}_`,
     );
   } else {
-    lines.push("Não há uma missão comparável baseada em sinais públicos disponíveis nesta leitura.");
+    lines.push(report.noMilestone);
   }
 
   if (comparison) {
-    const comparisonResult = compareProfiles(audit, comparison);
+    const result = compareProfiles(audit, comparison, locale);
+    const [first, second] = [profile.login, comparison.profile.login].map(escapeMarkdown);
     lines.push(
       "",
-      `## Comparação com @${escapeMarkdown(comparison.profile.login)}`,
+      `## ${report.comparisonWith(second)}`,
       "",
-      `Delta calculado como @${escapeMarkdown(comparison.profile.login)} − @${escapeMarkdown(profile.login)}.`,
+      report.deltaOf(second, first),
       "",
-      `| Sinal | @${escapeMarkdown(profile.login)} | @${escapeMarkdown(comparison.profile.login)} | Delta |`,
+      `| ${report.signal} | @${first} | @${second} | ${report.delta} |`,
       "| --- | ---: | ---: | ---: |",
-      ...comparisonResult.metrics.map((metric) =>
-        `| ${escapeMarkdown(metric.label)} | ${formatNumber(metric.primary)} | ${formatNumber(metric.secondary)} | ${formatDifference(metric.difference)} |`
+      ...result.metrics.map((metric) =>
+        `| ${escapeMarkdown(metric.label)} | ${count(metric.primary)} | ${count(metric.secondary)} | ${change(metric.difference)} |`
       ),
       "",
-      `Conquistas visíveis em comum: **${numberFormatter.format(comparisonResult.sharedUnlocked)}**. `
-        + `Exclusivas de @${escapeMarkdown(profile.login)}: **${numberFormatter.format(comparisonResult.primaryOnlyUnlocked.length)}**. `
-        + `Exclusivas de @${escapeMarkdown(comparison.profile.login)}: **${numberFormatter.format(comparisonResult.secondaryOnlyUnlocked.length)}**.`,
-    );
-    appendEvidenceTable(
-      lines,
-      comparison,
-      `### Fontes de @${escapeMarkdown(comparison.profile.login)}`,
+      [
+        `${report.sharedAchievements}: **${count(result.sharedUnlocked)}**.`,
+        `${report.exclusive(first)}: **${count(result.primaryOnlyUnlocked?.length ?? null)}**.`,
+        `${report.exclusive(second)}: **${count(result.secondaryOnlyUnlocked?.length ?? null)}**.`,
+      ].join(" "),
+      "",
+      `### ${report.sourcesOf(second)}`,
+      "",
+      ...evidenceTable(comparison),
     );
   }
 
   if (warnings.length > 0) {
-    lines.push(
-      "",
-      "## Limites desta leitura",
-      "",
-      ...warnings.map((warning) => `- ${escapeMarkdown(warning)}`),
-    );
+    lines.push("", `## ${report.limits}`, "", ...warnings.map((warning) => `- ${escapeMarkdown(warning)}`));
   }
 
-  lines.push(
-    "",
-    "---",
-    "",
-    "O GitHub não oferece uma API oficial de conquistas. O Constellation usa somente dados e selos públicos, preserva lacunas como indisponíveis e não inclui a linha do tempo armazenada localmente no navegador.",
-    "",
-  );
+  lines.push("", "---", "", report.footer, "");
 
   return lines.join("\n");
 }

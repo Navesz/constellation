@@ -13,6 +13,7 @@ import {
   readAuditDataExport,
   serializeAuditDataExport,
 } from "../lib/audit-export.ts";
+import { PUBLIC_SITE_URL } from "../lib/site.ts";
 
 function audit(login = "octocat") {
   return {
@@ -94,7 +95,7 @@ test("preserves comparison, source diagnostics and null measurements", () => {
 
 test("creates stable, sanitized JSON filenames", () => {
   assert.equal(auditDataFilename("Octo_Cat", "Hub Bot"), "constellation-octo-cat-vs-hub-bot.json");
-  assert.equal(auditDataFilename("***"), "constellation-perfil.json");
+  assert.equal(auditDataFilename("***"), "constellation-profile.json");
 });
 
 test("builds canonical share routes without inherited path, query or fragment", () => {
@@ -110,6 +111,10 @@ test("builds canonical share routes without inherited path, query or fragment", 
     buildAuditShareUrl("http://localhost:3000/anything", "octocat"),
     "http://localhost:3000/?login=octocat",
   );
+  assert.equal(
+    buildAuditShareUrl("https://navesz.github.io/constellation/", "octocat", "hubot"),
+    "https://navesz.github.io/constellation/?login=octocat&compare=hubot",
+  );
   assert.throws(() => buildAuditShareUrl("javascript:alert(1)", "octocat"));
   assert.throws(() => buildAuditShareUrl("https://example.test", "-invalid"));
   assert.throws(() => buildAuditDataExport({
@@ -119,7 +124,11 @@ test("builds canonical share routes without inherited path, query or fragment", 
 });
 
 test("identifies only the deployed Constellation origin as official", () => {
-  assert.equal(isOfficialAuditShareUrl(AUDIT_EXPORT_SCHEMA_URL.replace("/api/export/schema/2", "/?login=octocat")), true);
+  assert.equal(isOfficialAuditShareUrl(`${PUBLIC_SITE_URL}/?login=octocat`), true);
+  assert.equal(isOfficialAuditShareUrl("https://navesz.github.io/constellation/?login=octocat"), true);
+  // The same host serves other projects of the account.
+  assert.equal(isOfficialAuditShareUrl("https://navesz.github.io/other/?login=octocat"), false);
+  assert.equal(isOfficialAuditShareUrl("https://navesz.github.io/?login=octocat"), false);
   assert.equal(isOfficialAuditShareUrl("http://localhost:3000/?login=octocat"), false);
   assert.equal(isOfficialAuditShareUrl("https://example.test/?login=octocat"), false);
   assert.equal(isOfficialAuditShareUrl("not a URL"), false);
@@ -142,6 +151,16 @@ test("reads and normalizes self-describing version 2 exports", () => {
     readAuditDataExport(`\uFEFF${JSON.stringify(exported)}`),
     parsed,
   );
+});
+
+test("reads a file that names the schema by its former, private address", () => {
+  const exported = buildAuditDataExport({
+    audit: audit(),
+    shareUrl: "https://example.test/?login=octocat",
+    exportedAt: "2026-07-31T13:00:00.000Z",
+  });
+  const former = "https://constellation-profile.leonardonavesworking.chatgpt.site/api/export/schema/2";
+  assert.deepEqual(parseAuditDataExport({ ...exported, $schema: former })?.data, exported);
 });
 
 test("requires comparison routes to match both embedded profiles", () => {
@@ -191,6 +210,7 @@ test("rejects malformed, private or extended export envelopes", () => {
   assert.equal(parseAuditDataExport({ ...current, shareUrl: "javascript:alert(1)" }), null);
   assert.equal(parseAuditDataExport({ ...current, shareUrl: "https://example.test/?login=hubot" }), null);
   assert.equal(parseAuditDataExport({ ...current, shareUrl: "https://example.test/docs?login=octocat" }), null);
+  assert.equal(parseAuditDataExport({ ...current, shareUrl: "https://navesz.github.io/constellation/docs/?login=octocat" }), null);
   assert.equal(parseAuditDataExport({ ...current, shareUrl: "https://example.test/?login=octocat&next=phishing" }), null);
   assert.equal(parseAuditDataExport({ ...current, shareUrl: "https://example.test/?login=octocat#redirect" }), null);
   assert.equal(parseAuditDataExport({ ...current, shareUrl: "https://user:secret@example.test/?login=octocat" }), null);

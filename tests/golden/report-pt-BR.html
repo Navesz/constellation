@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Constellation — @polar-lights</title>
+  <style>
+    :root { color-scheme: light; --ink: #17201d; --muted: #5f6c66; --line: #cbd5d0; --paper: #f5f3ea; --card: #fffef8; --accent: #32654b; --warn: #7f3f24; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.55 ui-sans-serif, system-ui, sans-serif; }
+    main { width: min(1040px, calc(100% - 32px)); margin: 0 auto; padding: 64px 0; }
+    header, section { padding: 28px 0; border-bottom: 1px solid var(--line); }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 4px; font-size: clamp(2.2rem, 7vw, 5rem); letter-spacing: -0.06em; line-height: .95; }
+    h2 { margin-bottom: 18px; font-size: 1.55rem; }
+    h3 { margin-bottom: 6px; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    .eyebrow, dt { color: var(--muted); font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .profile-name { margin: 12px 0 0; font-size: 1.25rem; font-weight: 700; }
+    .profile-bio { max-width: 680px; color: var(--muted); }
+    .lead { max-width: 760px; color: var(--muted); }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; overflow: hidden; border: 1px solid var(--line); background: var(--line); }
+    .metric { min-height: 120px; padding: 18px; background: var(--card); }
+    .metric span { display: block; min-height: 44px; color: var(--muted); }
+    .metric strong { display: block; font-size: 1.8rem; }
+    .achievements { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .achievement, .milestone { break-inside: avoid; padding: 20px; border: 1px solid var(--line); background: var(--card); }
+    .achievement-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .achievement-heading span { color: var(--muted); font-size: .78rem; }
+    dl { margin-bottom: 0; }
+    dl div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; margin-top: 7px; }
+    dd { margin: 0; }
+    .links { margin: 14px 0 0; font-size: .85rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    thead th { color: var(--muted); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+    .status { white-space: nowrap; }
+    .status-unavailable { color: var(--warn); }
+    footer { padding-top: 28px; color: var(--muted); font-size: .85rem; }
+    @media (max-width: 720px) { .metrics, .achievements { grid-template-columns: 1fr; } .achievement-heading { display: block; } }
+    @media print { body { background: white; font-size: 11pt; } main { width: 100%; padding: 0; } a { color: inherit; } .metrics { grid-template-columns: repeat(3, 1fr); } section { break-before: auto; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">auditoria de sinais públicos</p>
+      <h1>@polar-lights</h1>
+      <p class="profile-name">Aurora Polaris</p>
+      <p class="profile-bio">Small tools for long nights.</p>
+      <p class="lead">Gerada em 2026-12-24 03:04:05 UTC. O histórico local do navegador não está incluído.</p>
+      <p><a href="https://github.com/polar-lights" rel="noreferrer noopener">Ver perfil no GitHub</a> · <a href="https://navesz.github.io/constellation/?login=polar-lights&amp;compare=lost-signal" rel="noreferrer noopener">Abrir auditoria no Constellation</a></p>
+    </header>
+    <section>
+      <h2>Sinais públicos</h2>
+      <div class="metrics">
+        <article class="metric"><span>Conquistas visíveis</span><strong>5</strong></article>
+        <article class="metric"><span>PRs públicos mesclados</span><strong>40</strong></article>
+        <article class="metric"><span>Estrelas no melhor projeto</span><strong>2.700</strong></article>
+        <article class="metric"><span>Repositórios públicos</span><strong>31</strong></article>
+        <article class="metric"><span>Seguidores</span><strong>18.400</strong></article>
+        <article class="metric"><span>Seguindo</span><strong>9</strong></article>
+      </div>
+    </section>
+    
+      <section>
+        <p class="eyebrow">projeto com mais estrelas</p>
+        <h2><a href="https://github.com/polar-lights/night-sky" rel="noreferrer noopener">night-sky</a></h2>
+        <p><strong>2.700</strong> estrelas · <strong>3.100</strong> forks</p>
+        <p>Star charts | for the terminal</p>
+      </section>
+    
+      <section>
+        <h2>Fontes e método</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Fonte</th><th>Método</th><th>Estado</th><th>Resultado</th><th>Evidência</th></tr></thead>
+            <tbody>
+          <tr>
+            <th scope="row">Perfil público</th>
+            <td>API pública de usuários</td>
+            <td><span class="status status-available">disponível</span></td>
+            <td>18.400 seguidores · 31 repositórios</td>
+            <td><a href="https://api.github.com/users/polar-lights" rel="noreferrer noopener">abrir resposta JSON</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Selos visíveis</th>
+            <td>Perfil público renderizado</td>
+            <td><span class="status status-available">disponível</span></td>
+            <td>5 selos visíveis</td>
+            <td><a href="https://github.com/polar-lights?tab=achievements" rel="noreferrer noopener">abrir aba de conquistas</a></td>
+          </tr>
+          <tr>
+            <th scope="row">PRs mesclados</th>
+            <td>Busca pública de issues e pull requests</td>
+            <td><span class="status status-available">disponível</span></td>
+            <td>40 PRs mesclados</td>
+            <td><a href="https://api.github.com/search/issues?q=is%3Apr+author%3Apolar-lights+is%3Amerged" rel="noreferrer noopener">abrir resposta JSON</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Projeto principal</th>
+            <td>Busca pública de repositórios por estrelas</td>
+            <td><span class="status status-available">disponível</span></td>
+            <td>night-sky · 2.700 estrelas</td>
+            <td><a href="https://api.github.com/search/repositories?q=user%3Apolar-lights+fork%3Afalse&amp;sort=stars&amp;order=desc&amp;per_page=1" rel="noreferrer noopener">abrir resposta JSON</a></td>
+          </tr></tbody>
+          </table>
+        </div>
+      </section>
+    <section>
+      <h2>Conquistas</h2>
+      <p class="lead">Catálogo revisto em 2026-07-31. O GitHub mantém Achievements em prévia pública e pode alterar critérios. <a href="https://docs.github.com/en/account-and-profile/reference/profile-reference#earning-achievements" rel="noreferrer noopener">Contexto oficial</a>.</p>
+      <div class="achievements">
+          <article class="achievement">
+            <div class="achievement-heading">
+              <h3>Quickdraw</h3>
+              <span>visível · nível 1</span>
+            </div>
+            <p>Encerrar uma issue ou um pull request em até cinco minutos.</p>
+            <dl>
+              <div><dt>Progresso</dt><dd>marco concluído</dd></div>
+              <div><dt>Confiança</dt><dd>mínimo confirmado pelo selo</dd></div>
+              <div><dt>Critério</dt><dd>critério catalogado; recurso do GitHub em prévia pública</dd></div>
+            </dl>
+            <p class="links"><a href="https://github.com/polar-lights?achievement=quickdraw&amp;tab=achievements" rel="noreferrer noopener">eventos no GitHub</a></p>
+          </article>
+          <article class="achievement">
+            <div class="achievement-heading">
+              <h3>Pull Shark</h3>
+              <span>visível · nível 1</span>
+            </div>
+            <p>Abrir pull requests que sejam posteriormente mesclados.</p>
+            <dl>
+              <div><dt>Progresso</dt><dd>40 medidos; selo ainda no nível 1</dd></div>
+              <div><dt>Confiança</dt><dd>medido com dados públicos</dd></div>
+              <div><dt>Critério</dt><dd>critério catalogado; recurso do GitHub em prévia pública</dd></div>
+            </dl>
+            <p class="links"><a href="https://github.com/polar-lights?achievement=pull-shark&amp;tab=achievements" rel="noreferrer noopener">eventos no GitHub</a></p>
+          </article>
+          <article class="achievement">
+            <div class="achievement-heading">
+              <h3>Pair Extraordinaire</h3>
+              <span>não visível no perfil</span>
+            </div>
+            <p>Participar como coautor de commits em pull requests mesclados.</p>
+            <dl>
+              <div><dt>Progresso</dt><dd>progresso não público</dd></div>
+              <div><dt>Confiança</dt><dd>contador não é público</dd></div>
+              <div><dt>Critério</dt><dd>critério catalogado; recurso do GitHub em prévia pública</dd></div>
+            </dl>
+            
+          </article>
+          <article class="achievement">
+            <div class="achievement-heading">
+              <h3>Galaxy Brain</h3>
+              <span>visível · nível 1</span>
+            </div>
+            <p>Ter respostas aceitas em perguntas do GitHub Discussions.</p>
+            <dl>
+              <div><dt>Progresso</dt><dd>pelo menos 2 de 8</dd></div>
+              <div><dt>Confiança</dt><dd>mínimo confirmado pelo selo</dd></div>
+              <div><dt>Critério</dt><dd>critério catalogado; recurso do GitHub em prévia pública</dd></div>
+            </dl>
+            <p class="links"><a href="https://github.com/polar-lights?achievement=galaxy-brain&amp;tab=achievements" rel="noreferrer noopener">eventos no GitHub</a> · <a href="https://github.com/orgs/community/discussions/18796" rel="noreferrer noopener">contexto oficial</a></p>
+          </article>
+          <article class="achievement">
+            <div class="achievement-heading">
+              <h3>Starstruck</h3>
+              <span>não visível no perfil</span>
+            </div>
+            <p>Criar um repositório que receba estrelas de outros usuários.</p>
+            <dl>
+              <div><dt>Progresso</dt><dd>2.700 de 4.096</dd></div>
+              <div><dt>Confiança</dt><dd>medido com dados públicos</dd></div>
+              <div><dt>Critério</dt><dd>critério catalogado; recurso do GitHub em prévia pública</dd></div>
+            </dl>
+            
+          </article>
+          <article class="achievement">
+            <div class="achievement-heading">
+              <h3>YOLO</h3>
+              <span>não visível no perfil</span>
+            </div>
+            <p>Mesclar um pull request sem revisão de código.</p>
+            <dl>
+              <div><dt>Progresso</dt><dd>progresso não público</dd></div>
+              <div><dt>Confiança</dt><dd>contador não é público</dd></div>
+              <div><dt>Critério</dt><dd>critério catalogado; recurso do GitHub em prévia pública</dd></div>
+            </dl>
+            
+          </article>
+          <article class="achievement">
+            <div class="achievement-heading">
+              <h3>Public Sponsor</h3>
+              <span>não visível no perfil</span>
+            </div>
+            <p>Patrocinar publicamente um mantenedor pelo GitHub Sponsors.</p>
+            <dl>
+              <div><dt>Progresso</dt><dd>progresso não público</dd></div>
+              <div><dt>Confiança</dt><dd>contador não é público</dd></div>
+              <div><dt>Critério</dt><dd>critério catalogado; recurso do GitHub em prévia pública</dd></div>
+            </dl>
+            
+          </article>
+          <article class="achievement">
+            <div class="achievement-heading">
+              <h3>Mars 2020 Contributor</h3>
+              <span>histórica · evento encerrado</span>
+            </div>
+            <p>Reconhece contribuições incluídas nas versões de projetos open source usadas pelo helicóptero Ingenuity na missão Mars 2020.</p>
+            <dl>
+              <div><dt>Progresso</dt><dd>evento histórico encerrado</dd></div>
+              <div><dt>Confiança</dt><dd>evento encerrado; selo não visível</dd></div>
+              <div><dt>Critério</dt><dd>evento histórico com contexto oficial</dd></div>
+            </dl>
+            <p class="links"><a href="https://docs.github.com/en/account-and-profile/reference/profile-reference#list-of-qualifying-repositories-for-mars-2020-helicopter-contributor-achievement" rel="noreferrer noopener">contexto oficial</a></p>
+          </article>
+          <article class="achievement">
+            <div class="achievement-heading">
+              <h3>Arctic Code Vault Contributor</h3>
+              <span>histórica · visível</span>
+            </div>
+            <p>Reconhece contribuições preservadas no snapshot de 2 de fevereiro de 2020 do GitHub Archive Program.</p>
+            <dl>
+              <div><dt>Progresso</dt><dd>reconhecimento histórico confirmado</dd></div>
+              <div><dt>Confiança</dt><dd>reconhecimento histórico confirmado pelo selo</dd></div>
+              <div><dt>Critério</dt><dd>evento histórico com contexto oficial</dd></div>
+            </dl>
+            <p class="links"><a href="https://github.com/polar-lights?achievement=arctic-code-vault-contributor&amp;tab=achievements" rel="noreferrer noopener">eventos no GitHub</a> · <a href="https://archiveprogram.github.com/arctic-vault/" rel="noreferrer noopener">contexto oficial</a></p>
+          </article>
+          <article class="achievement">
+            <div class="achievement-heading">
+              <h3>Heart On Your Sleeve</h3>
+              <span>visível · nível 2</span>
+            </div>
+            <p>Conquista exibida publicamente no perfil, ainda sem critérios estáveis catalogados pelo Constellation.</p>
+            <dl>
+              <div><dt>Progresso</dt><dd>selo público detectado</dd></div>
+              <div><dt>Confiança</dt><dd>selo público detectado; critérios não catalogados</dd></div>
+              <div><dt>Critério</dt><dd>critério ainda não catalogado</dd></div>
+            </dl>
+            <p class="links"><a href="https://github.com/polar-lights?achievement=heart-on-your-sleeve&amp;tab=achievements" rel="noreferrer noopener">eventos no GitHub</a></p>
+          </article></div>
+    </section>
+    <section>
+      <h2>Marco mais próximo</h2>
+      
+        <article class="milestone">
+          <h3>Galaxy Brain</h3>
+          <p><strong>pelo menos 2 de 8</strong></p>
+          <p>Próximo marco: 8. Responda perguntas reais em Discussions de projetos onde você conhece o contexto; a Community oficial não concede mais conquistas para conter spam.</p>
+          <small>Confiança da leitura: mínimo confirmado pelo selo.</small>
+        </article>
+    </section>
+    
+      <section>
+        <p class="eyebrow">comparação</p>
+        <h2>@polar-lights × @lost-signal</h2>
+        <p>Delta calculado como @lost-signal − @polar-lights.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Sinal</th><th>@polar-lights</th><th>@lost-signal</th><th>Delta</th></tr></thead>
+            <tbody>
+            <tr>
+              <th scope="row">conquistas visíveis</th>
+              <td>5</td>
+              <td>indisponível</td>
+              <td>indisponível</td>
+            </tr>
+            <tr>
+              <th scope="row">PRs públicos mesclados</th>
+              <td>40</td>
+              <td>indisponível</td>
+              <td>indisponível</td>
+            </tr>
+            <tr>
+              <th scope="row">estrelas no melhor projeto</th>
+              <td>2.700</td>
+              <td>indisponível</td>
+              <td>indisponível</td>
+            </tr>
+            <tr>
+              <th scope="row">seguidores</th>
+              <td>18.400</td>
+              <td>13</td>
+              <td>−18.387</td>
+            </tr>
+            <tr>
+              <th scope="row">seguindo</th>
+              <td>9</td>
+              <td>10</td>
+              <td>+1</td>
+            </tr>
+            <tr>
+              <th scope="row">repositórios públicos</th>
+              <td>31</td>
+              <td>2</td>
+              <td>−29</td>
+            </tr></tbody>
+          </table>
+        </div>
+        <p>Conquistas visíveis em comum: <strong>indisponível</strong>. Exclusivas de @polar-lights: <strong>indisponível</strong>. Exclusivas de @lost-signal: <strong>indisponível</strong>.</p>
+      </section>
+      
+      <section>
+        <h2>Fontes de @lost-signal</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Fonte</th><th>Método</th><th>Estado</th><th>Resultado</th><th>Evidência</th></tr></thead>
+            <tbody>
+          <tr>
+            <th scope="row">Perfil público</th>
+            <td>API pública de usuários</td>
+            <td><span class="status status-available">disponível</span></td>
+            <td>13 seguidores · 2 repositórios</td>
+            <td><a href="https://api.github.com/users/lost-signal" rel="noreferrer noopener">abrir resposta JSON</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Selos visíveis</th>
+            <td>Perfil público renderizado</td>
+            <td><span class="status status-unavailable">indisponível</span></td>
+            <td>indisponível · tempo limite de 8 segundos excedido</td>
+            <td><a href="https://github.com/lost-signal?tab=achievements" rel="noreferrer noopener">abrir aba de conquistas</a></td>
+          </tr>
+          <tr>
+            <th scope="row">PRs mesclados</th>
+            <td>Busca pública de issues e pull requests</td>
+            <td><span class="status status-unavailable">indisponível</span></td>
+            <td>indisponível · limite temporário de consultas do GitHub · tente novamente após 2040-01-01 00:00:00 UTC</td>
+            <td><a href="https://api.github.com/search/issues?q=is%3Apr+author%3Alost-signal+is%3Amerged" rel="noreferrer noopener">abrir resposta JSON</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Projeto principal</th>
+            <td>Busca pública de repositórios por estrelas</td>
+            <td><span class="status status-unavailable">indisponível</span></td>
+            <td>indisponível · GitHub respondeu com erro</td>
+            <td><a href="https://api.github.com/search/repositories?q=user%3Alost-signal+fork%3Afalse&amp;sort=stars&amp;order=desc&amp;per_page=1" rel="noreferrer noopener">abrir resposta JSON</a></td>
+          </tr></tbody>
+          </table>
+        </div>
+      </section>
+    
+      <section>
+        <h2>Limites desta leitura</h2>
+        <ul><li>Comparação @lost-signal: Os repositórios não responderam; estrelas e projeto principal ficaram indisponíveis. Motivo: GitHub respondeu com erro.</li><li>Comparação @lost-signal: A busca de pull requests não respondeu; esse contador ficou indisponível. Motivo: limite temporário de consultas do GitHub. Tente novamente após 2040-01-01 00:00:00 UTC.</li><li>Comparação @lost-signal: Os selos públicos não responderam; o estado das conquistas pode estar incompleto. Motivo: tempo limite de 8 segundos excedido.</li></ul>
+      </section>
+    <footer>O GitHub não oferece uma API oficial de conquistas. O Constellation usa somente dados e selos públicos, preserva lacunas como indisponíveis e não inclui a linha do tempo armazenada localmente no navegador. Este arquivo é autocontido: não executa scripts nem carrega recursos externos.</footer>
+  </main>
+</body>
+</html>

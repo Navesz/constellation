@@ -1,0 +1,76 @@
+name: Constellation Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Every day, 05:41 UTC: the badges and charts of the example profiles age.
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: constellation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build static site
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Use the lockfile-compatible npm version
+        run: npm install --global npm@11.6.2
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      # A failed reading keeps the stored one, with its own date.
+      - name: Read the example profiles
+        run: npm run featured
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Build the site
+        run: npm run build:pages
+
+      - name: Check the output
+        run: node scripts/check-pages.mjs .pages/out
+
+      # Opens it in the Chrome of the runner, in both languages, with canned answers of GitHub.
+      - name: Check the screen
+        run: npm run check:screen
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: .pages/out
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

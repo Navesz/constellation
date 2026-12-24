@@ -1,3 +1,6 @@
+import type { Locale } from "./i18n/locale.ts";
+import { wordsFor, type Say } from "./i18n/words.ts";
+
 export const GITHUB_REQUEST_TIMEOUT_MS = 8_000;
 
 export type GitHubFailureReason =
@@ -12,17 +15,20 @@ export class GitHubRequestError extends Error {
   reason: GitHubFailureReason;
   status: number | null;
   retryAt: string | null;
+  /** Says more than the reason alone when the cause is known. */
+  detail: Say | null;
 
   constructor(
     reason: GitHubFailureReason,
     status: number | null = null,
-    options?: ErrorOptions & { retryAt?: string | null },
+    options?: ErrorOptions & { retryAt?: string | null; detail?: Say },
   ) {
     super(`GITHUB_${reason.toUpperCase().replace("-", "_")}`, options);
     this.name = "GitHubRequestError";
     this.reason = reason;
     this.status = status;
     this.retryAt = options?.retryAt ?? null;
+    this.detail = options?.detail ?? null;
   }
 }
 
@@ -30,6 +36,16 @@ export function githubFailureFromStatus(status: number) {
   if (status === 404) return new GitHubRequestError("not-found", status);
   if (status === 403 || status === 429) return new GitHubRequestError("rate-limit", status);
   return new GitHubRequestError("upstream-error", status);
+}
+
+/** A search that ran out of time answers with what it had found: a part, never the count. */
+export function completeSearch<Result extends object>(result: Result): Result {
+  if ((result as { incomplete_results?: unknown } | null)?.incomplete_results === true) {
+    throw new GitHubRequestError("upstream-error", 200, {
+      detail: (words) => words.diagnostics.incompleteSearch,
+    });
+  }
+  return result;
 }
 
 function validIsoTimestamp(timestampMs: number) {
@@ -85,18 +101,11 @@ export function githubRetryAfterHeader(value: string) {
   return date.toUTCString();
 }
 
-export function githubFailureDiagnostic(error: unknown) {
+export function githubFailureDiagnostic(error: unknown, locale: Locale) {
+  const words = wordsFor(locale);
   const reason = error instanceof GitHubRequestError ? error.reason : "network";
-  const messages: Record<GitHubFailureReason, string> = {
-    timeout: `tempo limite de ${GITHUB_REQUEST_TIMEOUT_MS / 1_000} segundos excedido`,
-    "rate-limit": "limite temporário de consultas do GitHub",
-    "not-found": "fonte pública não encontrada",
-    "upstream-error": "GitHub respondeu com erro",
-    "invalid-response": "GitHub retornou uma resposta inválida",
-    network: "falha de rede ao consultar o GitHub",
-  };
-
-  const diagnostic = { reason, message: messages[reason] };
+  const detail = error instanceof GitHubRequestError ? error.detail : null;
+  const diagnostic = { reason, message: detail?.(words) ?? words.diagnostics[reason] };
   return error instanceof GitHubRequestError && error.retryAt
     ? { ...diagnostic, retryAt: error.retryAt }
     : diagnostic;

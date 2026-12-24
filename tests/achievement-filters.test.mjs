@@ -67,6 +67,26 @@ test("keeps actionable progress separate from private and unavailable counters",
   );
 });
 
+test("leaves a level the count has already passed out of the actionable filter", () => {
+  const trailingBadge = achievement("pull-shark", {
+    unlocked: true,
+    current: 40,
+    nextThreshold: 16,
+    measurementKind: "measured",
+  });
+
+  assert.deepEqual(filterAchievements([trailingBadge], "actionable"), []);
+  assert.equal(countAchievementFilters([trailingBadge]).actionable, 0);
+});
+
+test("does not count the visible badges of a profile whose badges were not read", () => {
+  const unread = achievements.map((item) => ({ ...item, unlocked: false, badgeStatus: "unavailable" }));
+  assert.equal(countAchievementFilters(unread).visible, null);
+  assert.equal(countAchievementFilters(unread).all, 6);
+  // A profile that shows no badge is a reading of its own.
+  assert.equal(countAchievementFilters([achievement("quickdraw", { badgeStatus: "not-visible" })]).visible, 0);
+});
+
 test("counts overlapping filters without changing the full catalog", () => {
   assert.deepEqual(countAchievementFilters(achievements), {
     all: 6,

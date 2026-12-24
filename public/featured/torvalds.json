@@ -1,0 +1,17 @@
+{
+  "badges": {"readAt":"2026-12-24T00:19:58.250Z","achievements":[{"slug":"pair-extraordinaire","name":"Pair Extraordinaire","tier":4},{"slug":"mars-2020-contributor","name":"Mars 2020 Contributor","tier":1},{"slug":"arctic-code-vault-contributor","name":"Arctic Code Vault Contributor","tier":1},{"slug":"pull-shark","name":"Pull Shark","tier":2},{"slug":"starstruck","name":"Starstruck","tier":4}]},
+  "sky": {
+    "login":"torvalds","total":9,"readAt":"2026-12-24T00:19:57.901Z",
+    "repositories": [
+    {"name":"linux","description":"Linux kernel source tree","stars":257642,"language":"C","createdAt":"2011-09-04T22:48:12.000Z","pushedAt":"2026-12-23T23:40:00.000Z","archived":false},
+    {"name":"AudioNoise","description":"Random digital audio effects","stars":4549,"language":"C","createdAt":"2026-01-09T02:33:29.000Z","pushedAt":"2026-05-08T17:20:22.000Z","archived":false},
+    {"name":"GuitarPedal","description":"Linus learns analog circuits","stars":2576,"language":"C","createdAt":"2025-09-17T01:01:29.000Z","pushedAt":"2026-11-06T00:21:49.000Z","archived":false},
+    {"name":"uemacs","description":"Random version of microemacs with my private modificatons","stars":2223,"language":"C","createdAt":"2018-01-17T22:32:21.000Z","pushedAt":"2026-08-06T18:30:25.000Z","archived":false},
+    {"name":"test-tlb","description":"Stupid memory latency and TLB tester","stars":1100,"language":"C","createdAt":"2017-03-24T20:06:37.000Z","pushedAt":"2024-08-19T21:13:36.000Z","archived":false},
+    {"name":"pesconvert","description":"Brother PES file converter","stars":598,"language":"C","createdAt":"2017-12-04T21:58:56.000Z","pushedAt":"2022-12-22T10:46:37.000Z","archived":false},
+    {"name":"1590A","description":"Random odd guitar pedal design in kicad","stars":592,"language":"OpenSCAD","createdAt":"2025-03-01T04:36:29.000Z","pushedAt":"2025-09-19T02:54:14.000Z","archived":true},
+    {"name":"HunspellColorize","description":"Wrapper around 'less' to colorize spelling mistakes using Hunspell","stars":411,"language":"C","createdAt":"2026-01-18T19:57:03.000Z","pushedAt":"2026-01-19T20:23:09.000Z","archived":false},
+    {"name":"ScrollWheel","description":"Minimalist RP2350 magnetic sensor scroll wheel toy project","stars":393,"language":"C","createdAt":"2026-06-02T15:48:56.000Z","pushedAt":"2026-06-02T15:52:37.000Z","archived":false}
+    ]
+  }
+}

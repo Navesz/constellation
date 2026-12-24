@@ -70,6 +70,7 @@ test("builds a self-contained, printable HTML report", () => {
   const html = buildAuditHtml({
     audit: audit(),
     shareUrl: "https://example.test/?login=octocat",
+    locale: "pt-BR",
   });
 
   assert.match(html, /^<!doctype html>/);
@@ -81,7 +82,9 @@ test("builds a self-contained, printable HTML report", () => {
   assert.match(html, /Pull Shark/);
   assert.match(html, /critério catalogado; recurso do GitHub em prévia pública/);
   assert.match(html, /Catálogo revisto em 2026-07-31/);
+  assert.match(html, /<h2>Marco mais próximo<\/h2>/);
   assert.match(html, /Próximo marco: 16/);
+  assert.doesNotMatch(html, /próxima missão/i);
   assert.match(html, /Fontes e método/);
   assert.match(html, /@media print/);
   assert.match(html, /histórico local do navegador não está incluído/);
@@ -102,6 +105,7 @@ test("includes comparisons while preserving unavailable values", () => {
       warnings: ["A busca de PRs falhou."],
     }),
     shareUrl: "https://example.test/?login=octocat&compare=hubot",
+    locale: "pt-BR",
   });
 
   assert.match(html, /@octocat × @hubot/);
@@ -141,6 +145,7 @@ test("escapes hostile content and rejects unsafe links", () => {
       warnings: [attack],
     }),
     shareUrl: "javascript:alert(1)",
+    locale: "pt-BR",
   });
 
   assert.match(html, /&lt;script&gt;alert\(&#39;orbit&#39;\)&lt;\/script&gt;/);
@@ -151,5 +156,5 @@ test("escapes hostile content and rejects unsafe links", () => {
 
 test("creates stable, sanitized HTML report filenames", () => {
   assert.equal(auditHtmlReportFilename("Octo_Cat", "Hub Bot"), "constellation-octo-cat-vs-hub-bot.html");
-  assert.equal(auditHtmlReportFilename("***"), "constellation-perfil.html");
+  assert.equal(auditHtmlReportFilename("***"), "constellation-profile.html");
 });
