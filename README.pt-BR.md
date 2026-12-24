@@ -280,7 +280,7 @@ npm run sky -- octocat --readme ../octocat/README.md --lang pt-BR
 ```
 
 O desenho já começa completo; um ponteiro passa pelos repositórios na ordem em que foram
-criados e fica parado para quem pede menos movimento ao sistema. O README em inglês traz
+criados. Para quem pede menos movimento ao sistema não há ponteiro e nada se move. O README em inglês traz
 um workflow que refaz o desenho toda semana.
 
 ## Site estático

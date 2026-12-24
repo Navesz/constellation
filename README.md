@@ -29,7 +29,7 @@ At the center is what was pushed today; near the rim, what has gone quiet.
 | **Hollow** | An archived repository. |
 | **Dashes** | Where each repository would be if nobody had pushed to it after its creation. |
 
-The hand turns through the repositories in the order they were created. It stays still for people who ask their system for less motion.
+The hand passes the repositories in the order they were created. For people who ask their system for less motion there is no hand and nothing moves.
 
 ## Three other skies
 
@@ -99,6 +99,8 @@ jobs:
           git push
 ```
 
+It runs the code on the `main` branch of this repository, with permission to write in yours. To run only a version you have read, add `ref:` with its commit under `repository:`.
+
 </details>
 
 ## What is measured, and what is not
@@ -117,7 +119,7 @@ Below the chart, the page reads the rest of the profile: followers, merged pull 
 | counter is not public | GitHub shows no number, so the page shows none. |
 | source unavailable | The reading failed. It is never turned into a zero. |
 
-Two limits come from GitHub. It has no API for achievements, and a page on another site cannot read them from the profile, so the live page has the badges of the five example accounts only, from a stored reading with its date. And without a login it answers 60 requests an hour per network.
+Two limits come from GitHub. It has no API for achievements, and a page on another site cannot read them from the profile, so the live page has the badges of the five example accounts only, from a stored reading with its date. It also answers only 60 requests an hour per network to people without a login.
 
 ## Run it
 
