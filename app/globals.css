@@ -241,10 +241,7 @@ footer {
 .recent-orbit-identity small,
 .recent-orbit-date {
   color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--label-size);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.86rem;
 }
 
 .recent-orbits a:hover .recent-orbit-identity small,
@@ -268,9 +265,7 @@ footer {
 
 .recent-orbit-signals span {
   color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--label-size);
-  text-transform: uppercase;
+  font-size: 0.86rem;
 }
 
 .recent-orbit-signals strong {
@@ -632,10 +627,7 @@ footer {
   align-items: center;
   gap: 7px;
   color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--label-size);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.86rem;
 }
 
 .history-recording-control i {
@@ -650,16 +642,13 @@ footer {
 }
 
 .history-recording-control button {
-  min-height: 34px;
+  min-height: 38px;
   border: 1px solid var(--ink);
   padding: 0 12px;
   color: var(--ink);
   background: transparent;
   cursor: pointer;
-  font-family: var(--mono);
-  font-size: var(--label-size);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.86rem;
 }
 
 .history-recording-control button:hover {
@@ -678,10 +667,7 @@ footer {
 
 .history-since {
   color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--label-size);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.86rem;
 }
 
 .history-signal-grid {
@@ -716,11 +702,8 @@ footer {
 .history-signal-grid span {
   margin-top: 12px;
   color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--label-size);
+  font-size: 0.86rem;
   line-height: 1.4;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .history-signal-grid .history-unlocked {
@@ -754,10 +737,7 @@ footer {
   color: var(--muted);
   background: transparent;
   cursor: pointer;
-  font-family: var(--mono);
-  font-size: var(--label-size);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.86rem;
 }
 
 .history-clear:hover {
@@ -797,16 +777,13 @@ footer {
 }
 
 .history-clear-confirmation button {
-  min-height: 34px;
+  min-height: 38px;
   border: 1px solid var(--ink);
   padding: 0 12px;
   color: var(--ink);
   background: transparent;
   cursor: pointer;
-  font-family: var(--mono);
-  font-size: var(--label-size);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.86rem;
 }
 
 .history-clear-confirmation button:hover {
@@ -823,8 +800,8 @@ footer {
 .history-note {
   margin: 12px 0 0;
   color: var(--signal-dark);
-  font-family: var(--mono);
-  font-size: var(--label-size);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
 }
 
 .history-backup {
@@ -838,6 +815,7 @@ footer {
 }
 
 .history-backup h3 {
+  font-weight: 650;
   margin: 0;
   font-size: 1rem;
 }
@@ -859,7 +837,7 @@ footer {
 
 .history-backup-actions button,
 .history-backup-actions label {
-  min-height: 34px;
+  min-height: 38px;
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--ink);
@@ -867,10 +845,7 @@ footer {
   color: var(--ink);
   background: transparent;
   cursor: pointer;
-  font-family: var(--mono);
-  font-size: var(--label-size);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.86rem;
   transition: background 160ms ease, color 160ms ease;
 }
 
@@ -898,8 +873,8 @@ footer {
   grid-column: 1 / -1;
   margin: 0;
   color: var(--signal-dark);
-  font-family: var(--mono);
-  font-size: var(--label-size);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
 }
 
 .history-timeline {
@@ -916,6 +891,7 @@ footer {
 }
 
 .history-timeline-heading h3 {
+  font-weight: 650;
   margin: 0;
   font-size: 1rem;
   letter-spacing: -0.02em;
@@ -923,10 +899,7 @@ footer {
 
 .history-timeline-heading span {
   color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--label-size);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.86rem;
 }
 
 .history-table-wrap {
@@ -974,10 +947,7 @@ footer {
 .history-table thead th {
   color: var(--muted);
   background: rgba(16, 24, 32, 0.04);
-  font-family: var(--mono);
-  font-size: var(--label-size);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.86rem;
   white-space: nowrap;
 }
 
@@ -1003,15 +973,12 @@ footer {
   display: block;
   margin-top: 4px;
   color: var(--signal-dark);
-  font-family: var(--mono);
-  font-size: var(--label-size);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.86rem;
 }
 
 .history-table td {
-  font-family: var(--mono);
-  font-size: var(--label-size);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
 }
 
 .history-table .timeline-change {
@@ -1057,11 +1024,8 @@ footer {
   padding: 7px 12px;
   color: var(--ink);
   background: transparent;
-  font-family: var(--mono);
-  font-size: var(--label-size);
+  font-size: 0.86rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   cursor: pointer;
 }
 
