@@ -19,6 +19,14 @@ fica a um clique, em `?lang=pt`. Todo texto que uma pessoa lê mora em `lib/i18n
 recusa texto solto nos componentes de `app/`, e os testes procuram frases de um idioma nas
 telas e nos arquivos do outro. As palavras impressas no mapa ficam em `lib/sky-text.ts`.
 
+O `README.md` é em inglês e curto; o `README.pt-BR.md` guarda a descrição completa em português.
+
+## Imagens do README
+
+As imagens de `docs/sky` e o cartão `public/og.png` saem do próprio desenho, com as leituras
+gravadas em `public/featured`. Depois de mudar o desenho ou essas leituras, rode
+`npm run pictures`; um teste recusa imagens antigas e legendas que os dados não confirmam.
+
 ## Segurança do CI
 
 Actions externas ficam fixadas pelo SHA completo de um release oficial, com a
