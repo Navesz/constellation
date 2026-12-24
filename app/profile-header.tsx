@@ -32,20 +32,22 @@ function Metrics({ audit }: { audit: AuditResponse }) {
   const { topRepository } = metrics;
 
   return (
-    <dl className="metric-grid" aria-label={words.metrics}>
-      <Metric label={words.visibleAchievements} value={visibleAchievementCount} />
-      <Metric label={words.mergedPullRequests} value={metrics.mergedPullRequests} />
-      <Metric label={words.topRepositoryStars} value={repositoriesRead ? topRepository?.stars ?? 0 : null}>
-        <dd className="metric-source">
-          {topRepository ? (
-            <a href={topRepository.url} target="_blank" rel="noreferrer" title={topRepository.description ?? undefined}>
-              {topRepository.name} <span aria-hidden="true">↗</span>
-            </a>
-          ) : repositoriesRead ? words.noRepository : report.unavailable}
-        </dd>
-      </Metric>
-      <Metric label={words.publicRepositories} value={profile.publicRepos} />
-    </dl>
+    <div role="group" aria-label={words.metrics}>
+      <dl className="metric-grid">
+        <Metric label={words.visibleAchievements} value={visibleAchievementCount} />
+        <Metric label={words.mergedPullRequests} value={metrics.mergedPullRequests} />
+        <Metric label={words.topRepositoryStars} value={repositoriesRead ? topRepository?.stars ?? 0 : null}>
+          <dd className="metric-source">
+            {topRepository ? (
+              <a href={topRepository.url} target="_blank" rel="noreferrer" title={topRepository.description ?? undefined}>
+                {topRepository.name} <span aria-hidden="true">↗</span>
+              </a>
+            ) : repositoriesRead ? words.noRepository : report.unavailable}
+          </dd>
+        </Metric>
+        <Metric label={words.publicRepositories} value={profile.publicRepos} />
+      </dl>
+    </div>
   );
 }
 
