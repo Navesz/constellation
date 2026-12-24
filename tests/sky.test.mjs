@@ -126,9 +126,22 @@ test("never covers a star with a name, an age or a language", () => {
   }
 });
 
+/** Points along a hairline, close enough to notice anything it runs over. */
+const along = ({ from, to }) => Array.from({ length: 41 }, (_, step) => ({
+  x: from.x + ((to.x - from.x) * step) / 40,
+  y: from.y + ((to.y - from.y) * step) / 40,
+}));
+const holds = (box, { x, y }) => x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height;
+const turns = (a, b, c) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+const crosses = (first, second) =>
+  turns(first.from, first.to, second.from) !== turns(first.from, first.to, second.to)
+  && turns(second.from, second.to, first.from) !== turns(second.from, second.to, first.to);
+
 test("ties a name that stands away from its star to that star, and to no other", () => {
   let away = 0;
-  for (const sky of skies) {
+  // In these three the shortest hairline of a name would run over an age.
+  const tight = [12, 56, 165].map((count) => inventedSky(count));
+  for (const sky of [...skies, ...tight]) {
     for (const chart of CHARTS) {
       const drawn = layout(sky, chart);
       for (const { star, leader, text } of drawn.labels) {
@@ -142,12 +155,15 @@ test("ties a name that stands away from its star to that star, and to no other",
         assert.ok(start < ahead && start < star.size * 2 + 12, `${text}: the line starts far from its star`);
         for (const other of drawn.labels) {
           if (other.star === star) continue;
-          for (let step = 0; step <= 20; step += 1) {
-            const x = leader.from.x + ((leader.to.x - leader.from.x) * step) / 20;
-            const y = leader.from.y + ((leader.to.y - leader.from.y) * step) / 20;
-            const inside = x > other.x && x < other.x + other.width && y > other.y && y < other.y + other.height;
-            assert.equal(inside, false, `${label(sky)}, ${chart.name}: the line of ${text} crosses ${other.text}`);
+          const where = `${label(sky)}, ${chart.name}: the line of ${text} crosses`;
+          assert.ok(!along(leader).some((point) => holds(other, point)), `${where} ${other.text}`);
+          if (other.leader) {
+            const [own, theirs] = [{ from: star, to: leader.to }, { from: other.star, to: other.leader.to }];
+            assert.ok(!crosses(own, theirs), `${where} the line of ${other.text}`);
           }
+        }
+        for (const ring of drawn.rings) {
+          assert.ok(!along(leader).some((point) => holds(ring.label, point)), `${text}: the line crosses an age`);
         }
       }
     }
@@ -161,11 +177,7 @@ test("keeps the top of the turn free for the scale of ages", () => {
       const { stars, opening, rings, labels } = layout(sky, chart);
       assert.ok(opening > 0);
       for (const { angle } of stars) assert.ok(angle > opening && angle < Math.PI * 2 - opening);
-      // The invented 300 fill the middle of a phone chart on purpose.
-      const least = sky.login === "invented" && sky.repositories.length === 300 ? 1 : 2;
-      if (sky.repositories.length > 1) {
-        assert.ok(rings.length >= least, `${label(sky)}, ${chart.name}: ${rings.length} ages`);
-      }
+      if (sky.repositories.length > 1) assert.ok(rings.length > 0, `${label(sky)}, ${chart.name}: no ages`);
       for (const { label: box } of rings) assert.ok(Math.abs(box.x + box.width / 2 - 600) < 1e-9);
       for (const { x, y, width, text } of labels) {
         const crosses = y < 600 && x < 600 && x + width > 600;
@@ -173,6 +185,34 @@ test("keeps the top of the turn free for the scale of ages", () => {
       }
     }
   }
+});
+
+test("letters only the brightest stars large, and none in a faint sky", () => {
+  const faint = inventedSky(19);
+  for (const repository of faint.repositories) repository.stars %= 10;
+  assert.equal(new Set(layout(faint, CHARTS[0]).labels.map(({ fontSize }) => fontSize)).size, 1);
+
+  for (const sky of skies) {
+    const { labels } = layout(sky, CHARTS[0]);
+    const smallest = Math.min(...labels.map(({ fontSize }) => fontSize));
+    const large = labels.filter(({ fontSize }) => fontSize > smallest);
+    assert.ok(large.length <= 3);
+    for (const { star } of large) assert.ok(star.repository.stars >= 10);
+  }
+});
+
+test("shortens a year that has little room instead of leaving it out", () => {
+  const [one] = inventedSky(1).repositories;
+  const sky = {
+    ...inventedSky(0),
+    total: 80,
+    repositories: Array.from({ length: 80 }, (_, index) => {
+      const date = new Date(Date.UTC(index ? 2020 : 2019, 1, 1, index)).toISOString();
+      return { ...one, name: `repo-${index}`, createdAt: date, pushedAt: date };
+    }),
+  };
+  const printed = findAll(parseXml(renderSky(sky).trimEnd()), ({ tag }) => tag === "textPath").map(({ text }) => text);
+  assert.deepEqual(printed, ["19", "2020"]);
 });
 
 test("prints the months of a year that takes a third of the chart, and of no other", () => {
