@@ -2,14 +2,16 @@ import type { AuditResponse } from "./achievements.ts";
 import { isAuditResponse } from "./audit-contract.ts";
 import { constellationExportFilename } from "./export-filename.ts";
 import { normalizeGitHubLogin } from "./github-profile.ts";
-import { APP_ROOT_PATHS, PAGES_SITE_URL, PUBLIC_SITE_URL } from "./site.ts";
+import { APP_ROOT_PATHS, PAGES_SITE_URL, PUBLIC_SITE_URL, SCHEMA_URLS } from "./site.ts";
 
 export const AUDIT_EXPORT_FORMAT = "constellation-audit";
 export const AUDIT_EXPORT_VERSION = 2;
 export const AUDIT_EXPORT_SCHEMA_PATH = "/api/export/schema/2";
 export const LEGACY_AUDIT_EXPORT_SCHEMA_PATH = "/api/export/schema/1";
-export const AUDIT_EXPORT_SCHEMA_URL =
-  `${PUBLIC_SITE_URL}${AUDIT_EXPORT_SCHEMA_PATH}`;
+export const AUDIT_EXPORT_SCHEMA_URL = SCHEMA_URLS.export;
+/** What files carried before the schema had a public address. They are still valid. */
+export const FORMER_AUDIT_EXPORT_SCHEMA_URL = `${PUBLIC_SITE_URL}${AUDIT_EXPORT_SCHEMA_PATH}`;
+const EXPORT_SCHEMA_URLS: readonly unknown[] = [AUDIT_EXPORT_SCHEMA_URL, FORMER_AUDIT_EXPORT_SCHEMA_URL];
 
 export type AuditDataExport = {
   $schema: typeof AUDIT_EXPORT_SCHEMA_URL;
@@ -154,7 +156,7 @@ export function parseAuditDataExport(value: unknown): ParsedAuditDataExport | nu
 
   if (!isCurrent && !isLegacy) return null;
   if (!hasExactKeys(value, isCurrent ? ["$schema", ...commonKeys] : commonKeys)) return null;
-  if (isCurrent && value.$schema !== AUDIT_EXPORT_SCHEMA_URL) return null;
+  if (isCurrent && !EXPORT_SCHEMA_URLS.includes(value.$schema)) return null;
   if (
     value.format !== AUDIT_EXPORT_FORMAT ||
     !validDate(value.exportedAt) ||

@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { auditExportJsonSchema } from "../lib/audit-export-schema.ts";
+import { auditExportJsonSchema, legacyAuditExportJsonSchema } from "../lib/audit-export-schema.ts";
 import { auditResponseJsonSchema } from "../lib/audit-schema.ts";
 import { FEATURED_LOGINS } from "../lib/featured.ts";
 import { openApiDocument } from "../lib/openapi.ts";
@@ -85,6 +85,7 @@ export function staticFiles() {
     [STATIC_CONTRACT_PATHS.openApi.slice(1), json(openApiDocument)],
     [STATIC_CONTRACT_PATHS.auditSchema.slice(1), json(auditResponseJsonSchema)],
     [STATIC_CONTRACT_PATHS.exportSchema.slice(1), json(auditExportJsonSchema)],
+    [STATIC_CONTRACT_PATHS.legacyExportSchema.slice(1), json(legacyAuditExportJsonSchema)],
   ]);
   for (const login of FEATURED_LOGINS) {
     const { sky } = JSON.parse(readFileSync(join(root, "public", "featured", `${login}.json`), "utf8"));

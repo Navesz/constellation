@@ -307,7 +307,7 @@ test("serves the OpenAPI entry document with long-lived caching", async () => {
   assert.equal(description.paths["/api/audit"].get.operationId, "getProfileAudit");
   assert.equal(
     description.paths["/api/audit"].get.responses["200"].content["application/json"].schema.$ref,
-    "https://constellation-profile.leonardonavesworking.chatgpt.site/api/audit/schema/2",
+    "https://navesz.github.io/constellation/contracts/audit-schema-2.json",
   );
 });
 

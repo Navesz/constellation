@@ -20,12 +20,13 @@ import {
   openApiDocument,
 } from "../lib/openapi.ts";
 import { PUBLIC_API_REQUEST_ID_HEADER } from "../lib/public-api.ts";
+import { SCHEMA_URLS } from "../lib/site.ts";
 
 test("publishes a discoverable OpenAPI 3.1.1 entry document", () => {
   assert.equal(openApiDocument.openapi, "3.1.1");
   assert.equal(openApiDocument.info.version, `${AUDIT_SCHEMA_VERSION}.0.0`);
   assert.equal(openApiDocument.jsonSchemaDialect, "https://json-schema.org/draft/2020-12/schema");
-  assert.equal(openApiDocument.servers[0].url, PUBLIC_SITE_URL);
+  assert.deepEqual(openApiDocument.servers.map(({ url }) => url), ["http://localhost:3000", PUBLIC_SITE_URL]);
   assert.equal(OPENAPI_PATH, "/api/openapi.json");
   assert.equal(API_DOCS_PATH, "/docs");
   assert.equal(STATUS_PATH, "/api/status");
@@ -49,7 +50,7 @@ test("publishes a discoverable OpenAPI 3.1.1 entry document", () => {
       + '</docs>; rel="service-doc"; type="text/html", '
       + '</api/status>; rel="status"; type="application/json"',
   );
-  assert.equal(openApiDocument.externalDocs.url, `${PUBLIC_SITE_URL}${API_DOCS_PATH}`);
+  assert.equal(openApiDocument.externalDocs.url, "https://navesz.github.io/constellation/docs/");
 });
 
 test("describes every public GET route and the versioned audit payload", () => {
@@ -78,7 +79,7 @@ test("describes every public GET route and the versioned audit payload", () => {
   assert.equal(language?.schema.default, "en");
   assert.equal(
     operation.responses["200"].content["application/json"].schema.$ref,
-    `${PUBLIC_SITE_URL}${AUDIT_SCHEMA_PATH}`,
+    SCHEMA_URLS.audit,
   );
   assert.equal(operation.responses["429"].$ref, "#/components/responses/RateLimited");
   assert.equal(openApiDocument.paths["/api/audit/schema"].get.deprecated, true);

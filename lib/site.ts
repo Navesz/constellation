@@ -1,5 +1,6 @@
 import { BASE_PATH } from "./deployment.ts";
 
+/** The deployment with the API. It is private: a visitor meets a request to sign in. */
 export const PUBLIC_SITE_URL =
   "https://constellation-profile.leonardonavesworking.chatgpt.site";
 
@@ -14,6 +15,14 @@ export const STATIC_CONTRACT_PATHS = {
   openApi: "/contracts/openapi.json",
   auditSchema: "/contracts/audit-schema-2.json",
   exportSchema: "/contracts/export-schema-2.json",
+  legacyExportSchema: "/contracts/export-schema-1.json",
+} as const;
+
+/** The name of each JSON Schema, which is also where anyone can read it. */
+export const SCHEMA_URLS = {
+  audit: `${PAGES_SITE_URL}${STATIC_CONTRACT_PATHS.auditSchema}`,
+  export: `${PAGES_SITE_URL}${STATIC_CONTRACT_PATHS.exportSchema}`,
+  legacyExport: `${PAGES_SITE_URL}${STATIC_CONTRACT_PATHS.legacyExportSchema}`,
 } as const;
 
 /** An address inside the app, wherever its root is. */

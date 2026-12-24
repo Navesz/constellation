@@ -47,6 +47,21 @@ test("publishes the contracts and one chart per example, sheet and format", () =
   assert.equal(JSON.parse(files.get("contracts/audit-schema-2.json")).properties.schemaVersion.const, 2);
   assert.equal(JSON.parse(files.get("contracts/export-schema-2.json")).properties.version.const, 2);
 
+  // Every schema is at the address that names it, and so is every schema that another one uses.
+  const schemas = [...files].filter(([path]) => path.startsWith("contracts/")).map(([path, text]) => [path, JSON.parse(text)]);
+  const references = (value) => (value && typeof value === "object"
+    ? Object.entries(value).flatMap(([key, inner]) => (key === "$ref" ? [inner] : references(inner)))
+    : []);
+  const published = new Set([...files.keys()].map((path) => `${PAGES_SITE_URL}/${path}`));
+  for (const [path, schema] of schemas) {
+    if (schema.$id) assert.equal(schema.$id, `${PAGES_SITE_URL}/${path}`);
+    for (const address of references(schema).filter((address) => !address.startsWith("#"))) {
+      assert.ok(published.has(address), `${path} uses ${address}`);
+    }
+  }
+  assert.equal(schemas.filter(([, { $id }]) => $id).length, 3);
+  assert.equal(JSON.parse(read("package.json")).homepage, `${PAGES_SITE_URL}/`);
+
   for (const login of FEATURED_LOGINS) {
     for (const suffix of ["", "-paper", "-wide", "-wide-paper"]) {
       const svg = files.get(`sky/sky-${login.toLowerCase()}${suffix}.svg`);
