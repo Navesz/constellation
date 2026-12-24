@@ -152,7 +152,8 @@ const measure = () => ({
 });
 
 async function speaks(page, locale) {
-  const text = await page.run(wordsOnPage);
+  // The names of the repositories are the words of their owner.
+  const text = stored.reduce((words, { name }) => words.replaceAll(name, ""), await page.run(wordsOnPage));
   assert.deepEqual(foreignTo(locale, text), [], `these sentences are not in ${locale}`);
   const { lang, main } = await page.run(measure);
   assert.deepEqual([lang, main], [locale, locale]);
@@ -178,13 +179,13 @@ try {
       return `${height} px`;
     });
 
-    await check(`the API guide speaks ${locale}`, DESKTOP, async (page) => {
+    for (const size of [PHONE, DESKTOP]) await check(`the API guide speaks ${locale} at ${size.width} px`, size, async (page) => {
       await page.open(`${site}docs/${query.replace("&", "?")}`);
       await page.until("the guide", (expected) => document.querySelector("main")?.lang === expected, locale);
       await page.until("its title", (expected) => document.title.startsWith(expected), locale === "en" ? "API guide" : "Guia da API");
       await speaks(page, locale);
       assert.equal((await page.run(measure)).sideways, 0);
-      await page.picture(`docs-${locale}`);
+      await page.picture(`docs-${locale}-${size.width}`);
     });
   }
 
