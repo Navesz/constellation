@@ -17,7 +17,7 @@ type ReadingOptions = {
 };
 
 export const BADGES_NEED_A_SERVER =
-  "uma página não pode ler os selos de outra; aqui só os perfis de exemplo têm essa leitura gravada";
+  "o GitHub só mostra os selos na página do perfil, que um site estático não consegue ler; aqui só os perfis de exemplo têm essa leitura gravada";
 
 /** The Pages workflow stores a reading a day; past this age the chart asks GitHub first. */
 const FEATURED_FRESH_MS = 36 * 60 * 60_000;

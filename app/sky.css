@@ -264,6 +264,8 @@
 }
 
 .sky-reading h2 {
+  width: fit-content;
+  max-width: 100%;
   margin: 6px 0 8px;
   font-size: 1.75rem;
   font-weight: 700;
@@ -355,6 +357,11 @@
 
 .sky-error p + p {
   margin-top: 6px;
+}
+
+.sky-error a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* Legend and files */
