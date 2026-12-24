@@ -11,6 +11,14 @@ real de quem acompanha um perfil do GitHub.
 4. Abra um pull request explicando o impacto para o produto e a verificação.
 5. Mescle somente depois que o CI estiver aprovado.
 
+## Textos em inglês e português
+
+O inglês é o idioma padrão da interface, dos arquivos exportados e da API; o português
+fica a um clique, em `?lang=pt`. Todo texto que uma pessoa lê mora em `lib/i18n/en.ts` e
+`lib/i18n/pt-br.ts`, na mesma chave. O tipo do segundo arquivo sai do primeiro, o lint
+recusa texto solto nos componentes de `app/`, e os testes procuram frases de um idioma nas
+telas e nos arquivos do outro. As palavras impressas no mapa ficam em `lib/sky-text.ts`.
+
 ## Segurança do CI
 
 Actions externas ficam fixadas pelo SHA completo de um release oficial, com a

@@ -15,6 +15,12 @@ combina dados da API pública com as conquistas visíveis no perfil para mostrar
 - repositório autoral com mais estrelas em todo o perfil, mesmo quando existem mais de 100 projetos;
 - o marco mais próximo, calculado só com valores medidos ou mínimos confirmados pelo selo.
 
+A interface, os arquivos exportados e as mensagens saem em inglês por padrão. O português
+está a um clique, no menu, ou direto em `?lang=pt`; quem usa o navegador em português já
+começa nele. A escolha fica guardada no navegador, e trocar de idioma não faz uma leitura
+nova no GitHub: as frases são reescritas a partir dos mesmos números. A API segue a mesma
+regra com `lang=pt`.
+
 A primeira tela desenha o mapa do céu do perfil: cada repositório público próprio
 é uma estrela. O ângulo segue a ordem de criação, em sentido horário; a distância do
 centro mede o tempo desde o último push, em escala logarítmica; o tamanho segue as
@@ -23,6 +29,12 @@ próximos da mesma linguagem. Repositórios arquivados aparecem vazados e forks 
 entram. Acima de 300 repositórios, o mapa mostra os 300 com mais estrelas e diz de
 quantos. Os mesmos dados estão em uma tabela logo abaixo, e o mapa pode ser baixado
 em SVG ou PNG, nas folhas noite e papel.
+
+Abaixo do mapa, a página segue do mais importante para a origem dos números: o perfil com
+quatro números, o marco mais próximo, as conquistas, a comparação com outro perfil e a
+fonte de cada dado. Cada conquista ocupa uma linha que se abre para o critério e os links.
+A memória local fica no fim, recolhida, e só se abre sozinha quando o perfil tem pelo menos
+duas leituras para comparar.
 
 A lista de conquistas pode ser filtrada por selos visíveis, sinais com próximo
 marco mensurável ou estados sem contador público. Os filtros se sobrepõem de propósito
@@ -186,8 +198,8 @@ seguidos, selos, PRs, estrelas e repositórios — e a mudança desde o estado
 anterior. Leituras antigas são migradas sem inventar a contagem de perfis
 seguidos quando esse campo ainda não era preservado.
 
-Quando existem pelo menos dois perfis nessa memória, o painel mostra órbitas
-recentes ordenadas pela última observação, com um resumo dos seis sinais e
+Quando existem pelo menos dois perfis nessa memória, ela também lista os perfis
+recentes, do último observado ao mais antigo, com um resumo dos seis sinais e
 acesso direto para remapear cada login. Esses atalhos são carregados antes da
 consulta atual e continuam disponíveis quando o GitHub ou a API falha; a tela de
 erro também permite tentar novamente sem apagar nem regravar a memória privada.
@@ -246,6 +258,7 @@ desenho sem animação. `GITHUB_TOKEN` é opcional e só aumenta a cota por hora
 ```bash
 npm run build:pages
 node scripts/check-pages.mjs .pages/out
+npm run check:screen
 ```
 
 O primeiro comando exporta para `.pages/out` uma cópia que funciona sem servidor em
@@ -254,7 +267,10 @@ O primeiro comando exporta para `.pages/out` uma cópia que funciona sem servido
 selos na página do perfil, que um site estático não consegue ler: os perfis de exemplo
 usam a leitura gravada em `public/featured`, com a data, e qualquer outro perfil mostra
 os selos como indisponíveis. `npm run featured` refaz essas leituras. O segundo comando
-recusa a cópia se houver um endereço quebrado ou algo da máquina que a gerou.
+recusa a cópia se houver um endereço quebrado ou algo da máquina que a gerou. O terceiro
+abre a cópia no Chrome instalado, sem janela e com respostas do GitHub já prontas, e confere
+os dois idiomas, o comprimento da página no celular, a ordem das seções, nomes muito longos
+e o console. `CHROME_PATH` indica outro navegador.
 
 O workflow `Constellation Pages` monta e confere essa cópia em cada pull request e a
 publica a partir da `main`, também uma vez por dia.
