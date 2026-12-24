@@ -94,12 +94,16 @@ const accounts = {
     repository: { name: "tail", description: null, stars: 40, forks: 1 },
   },
 };
+/** How GitHub behaves: "well", "limited" to no more requests, or "away" with the connection. */
+let mood = "well";
 const PIXEL = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'><path fill='#567' d='M0 0h1v1H0z'/></svg>";
 
 async function github(url) {
   if (!url.startsWith("https://api.github.com/")) {
     return new Response(PIXEL, { headers: { "content-type": "image/svg+xml" } });
   }
+  if (mood === "away") return null;
+  if (mood === "limited") return new Response("{}", { status: 403, headers: { "x-ratelimit-reset": "2208988800" } });
   const login = Object.keys(accounts).find((name) => new RegExp(`[/:]${name}\\b`, "i").test(decodeURIComponent(url)));
   if (!login) return new Response("{}", { status: 404 });
   if (url.includes("/repos?")) return Response.json(rows(login, stored));
@@ -110,6 +114,7 @@ const chrome = await openChrome();
 let failures = 0;
 
 async function check(name, options, steps) {
+  mood = "well";
   const page = await chrome.visit({ respond: github, ...options });
   const picture = (label, how) => (pictures ? page.picture(join(pictures, `${label}.png`), how) : null);
   try {
@@ -248,6 +253,158 @@ try {
     }));
     assert.equal(await page.run(() => scrollY), 0);
     assert.ok(seen[0] > 20 && seen[1] > 400, `${seen} px of the reading and of the chart are visible`);
+  });
+
+  for (const [locale, query] of [["en", ""], ["pt-BR", "&lang=pt"]]) {
+    await check(`a profile without stored badges shows no failure in ${locale}`, PHONE, async (page) => {
+      await page.open(`${site}?login=quiet-comet${query}`);
+      await page.until("the audit", arrived);
+      await page.picture(`stranger-${locale}`);
+      const seen = await page.run(() => ({
+        warnings: document.querySelectorAll(".data-warning, .error-panel, .refresh-warning").length,
+        names: [...document.querySelectorAll(".achievement h3")].map((heading) => heading.textContent),
+        counts: [...document.querySelectorAll(".achievement-count")].map((count) => count.textContent),
+        filters: document.querySelectorAll(".achievement-controls").length,
+        // The heading of the sources explains gaps in general, so only what they say of this profile counts.
+        text: [...document.querySelectorAll(".profile-strip, .achievements, .evidence-result, .freshness")]
+          .map((part) => part.innerText).join("\n"),
+      }));
+      assert.equal(seen.warnings, 0);
+      assert.deepEqual(seen.names, ["Pull Shark", "Starstruck"]);
+      assert.deepEqual(seen.counts, locale === "en" ? ["12 of 16", "40 of 128"] : ["12 de 16", "40 de 128"]);
+      assert.equal(seen.filters, 0);
+      assert.doesNotMatch(seen.text, /did not answer|unavailable|partial|não respond|indisponível|parcial/i);
+      assert.match(seen.text, locale === "en" ? /not read on this site/ : /não lidas neste site/);
+      await speaks(page, locale);
+    });
+  }
+
+  await check("unread badges are not compared, nor counted as zero", DESKTOP, async (page) => {
+    for (const [first, second, sentence] of [
+      ["Navesz", "quiet-comet", /^The badges of @quiet-comet were not read/],
+      ["quiet-comet", "maria-of-the-long-name", /^The badges of these two profiles were not read/],
+    ]) {
+      await page.open(`${site}?login=${first}&compare=${second}`);
+      await page.until("the comparison", () => document.querySelector(".comparison-table"));
+      const { note, summaries } = await page.run(() => ({
+        note: document.querySelector(".comparison-note")?.textContent,
+        summaries: document.querySelectorAll(".comparison-summary, .comparison-table.is-achievements").length,
+      }));
+      assert.match(note, sentence);
+      assert.equal(summaries, 0);
+    }
+  });
+
+  /** Requests to the API of GitHub since the last time this was asked. */
+  const counter = (page) => {
+    let before = 0;
+    return () => {
+      const asked = page.requests.filter((url) => url.startsWith("https://api.github.com/")).length;
+      const since = asked - before;
+      before = asked;
+      return since;
+    };
+  };
+
+  await check("every press of a retry is a new reading, for the profile and for the chart", DESKTOP, async (page) => {
+    // Both presses share one server cache window, which lasts 15 seconds.
+    await page.watch(() => {
+      const now = Date.now();
+      Date.now = () => now;
+    });
+    mood = "away";
+    await page.open(`${site}?login=quiet-comet`);
+    await page.until("the failure", () => document.querySelector(".error-panel") && document.querySelector(".sky-error"));
+    const words = () => page.run(() => document.querySelector(".error-panel p").textContent);
+    assert.equal(await words(), "The page could not reach the network. Check the connection and try again.");
+    const asked = counter(page);
+    asked();
+    await page.click(".error-retry");
+    await page.pause(300);
+    await page.until("the second failure", () => document.querySelector(".error-panel") && document.querySelector(".sky-error"));
+    assert.ok(asked() >= 2);
+    mood = "well";
+    await page.click(".error-retry");
+    await page.until("both readings", arrived);
+    assert.equal(await page.run(() => document.querySelectorAll(".sky-error, .error-panel").length), 0);
+    assert.ok(page.problems.every((problem) => problem.includes("ERR_INTERNET_DISCONNECTED")), page.problems.join("\n"));
+    page.problems.length = 0;
+  });
+
+  await check("a refresh is forgotten when the page turns to another profile", DESKTOP, async (page) => {
+    const asked = counter(page);
+    const title = (name) => document.querySelector(".identity h2")?.textContent === name;
+    await page.open(`${site}?login=Navesz`);
+    await page.until("the audit", arrived);
+    asked();
+    await page.click(".profile-actions button");
+    await page.pause(400);
+    assert.ok(asked() > 0, "the refresh must ask GitHub");
+    await page.type("#github-login", "https://github.com/quiet-comet");
+    await page.until("the second profile", title, "Quiet Comet");
+    assert.equal(await page.run(() => location.search), "?login=quiet-comet");
+    asked();
+    await page.run(() => history.back());
+    await page.until("the first profile again", title, "Navesz");
+    await page.pause(300);
+    assert.equal(asked(), 0, "coming back must use the reading of a moment ago");
+  });
+
+  await check("a refresh that fails keeps the numbers and the chart", DESKTOP, async (page) => {
+    await page.open(`${site}?login=quiet-comet`);
+    await page.until("the audit", arrived);
+    mood = "limited";
+    await page.click(".profile-actions button");
+    await page.until("the warnings", () => document.querySelector(".refresh-warning") && document.querySelector(".sky-error"));
+    const seen = await page.run(() => ({
+      stars: document.querySelectorAll(".sky-star").length,
+      numbers: [...document.querySelectorAll(".metric-grid dd:not(.metric-source)")].map(({ textContent }) => textContent),
+      links: document.querySelectorAll(".sky-error a").length,
+    }));
+    assert.equal(seen.stars, stored.length);
+    assert.deepEqual(seen.numbers, ["12", "40", "19", "—"]);
+    assert.equal(seen.links, 0, "there is a chart, so there is nowhere else to go");
+    assert.ok(page.problems.every((problem) => problem.includes("403")));
+    page.problems.length = 0;
+  });
+
+  await check("two profiles change places without a new reading or an empty page", DESKTOP, async (page) => {
+    await page.open(`${site}?login=Navesz&compare=quiet-comet`);
+    await page.until("the comparison", () => document.querySelector(".comparison-table") && document.querySelector(".sky-reading h2"));
+    await page.pause(300);
+    const asked = counter(page);
+    asked();
+    await page.run(() => {
+      window.empty = 0;
+      const look = () => {
+        if (!document.querySelector(".comparison-table")) window.empty += 1;
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.click(".comparison-swap-button");
+    await page.until("the new order", () => document.querySelector("#comparison-result")?.textContent === "quiet-comet × Navesz");
+    await page.until("the new chart", () => document.querySelector(".sky-reading h2")?.textContent === "@quiet-comet");
+    await page.pause(300);
+    // The chart of the second profile was not on the page, so that one is read.
+    const requests = page.requests.slice(-asked()).filter((url) => url.startsWith("https://api.github.com/"));
+    assert.ok(requests.every((url) => url.includes("/users/quiet-comet/repos")), requests.join("\n"));
+    assert.equal(await page.run(() => window.empty), 0, "the comparison must not disappear on the way");
+    assert.equal(await page.run(() => document.querySelector(".metric-grid dd").textContent), "12");
+  });
+
+  await check("the page hands out the four sheets of a README and the lines to paste", DESKTOP, async (page) => {
+    await page.open(`${site}?login=Navesz`);
+    await page.until("the chart", arrived);
+    await page.click(".sky-export-actions button:last-child");
+    await page.until("the instructions", () => document.querySelector(".sky-readme"));
+    await page.picture("readme-sheets");
+    const snippet = await page.run(() => document.querySelector(".sky-readme code").textContent);
+    assert.deepEqual([...snippet.matchAll(/(?:srcset|src)="([^"]+)"/g)].map((match) => match[1]), [
+      "sky/sky-navesz-phone.svg", "sky/sky-navesz-phone-paper.svg", "sky/sky-navesz-wide.svg", "sky/sky-navesz-wide-paper.svg",
+    ]);
+    await page.click(".sky-readme button");
+    await page.until("the file", () => document.querySelector(".sky-export-status").textContent === "sky-navesz.zip downloaded.");
   });
 
   await check("the switch changes the words, asks GitHub nothing and is remembered", DESKTOP, async (page) => {

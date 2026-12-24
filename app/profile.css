@@ -241,6 +241,11 @@
   white-space: nowrap;
 }
 
+/* A name is cut to one line; a sentence is not. */
+.metric-grid dd.metric-source:not(:has(a)) {
+  white-space: normal;
+}
+
 .metric-source a {
   color: var(--signal-dark);
   text-underline-offset: 3px;

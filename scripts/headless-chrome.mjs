@@ -69,6 +69,8 @@ export async function openChrome() {
   /** A page of its own: no cookies, storage or cache from the ones before it. */
   async function visit({ width, height, languages = "en-US,en", respond }) {
     const { browserContextId } = await send("Target.createBrowserContext");
+    // The buttons that save files are pressed too; nothing is written on this computer.
+    await send("Browser.setDownloadBehavior", { behavior: "deny", browserContextId });
     const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     const call = (method, params) => send(method, params, sessionId);
@@ -92,7 +94,11 @@ export async function openChrome() {
         const preflight = request.method === "OPTIONS";
         if (!preflight) requests.push(request.url);
         const answer = preflight ? Promise.resolve(new Response(null, { status: 204 })) : respond(request.url);
-        answer.then(async (response) => call("Fetch.fulfillRequest", {
+        // No answer at all is a lost connection.
+        answer.then(async (response) => (response === null ? call("Fetch.failRequest", {
+          requestId,
+          errorReason: "InternetDisconnected",
+        }) : call("Fetch.fulfillRequest", {
           requestId,
           responseCode: response.status,
           responseHeaders: [
@@ -102,7 +108,7 @@ export async function openChrome() {
             { name: "Access-Control-Allow-Headers", value: "*" },
           ],
           body: Buffer.from(await response.arrayBuffer()).toString("base64"),
-        })).catch((error) => problems.push(`could not answer ${request.url}: ${error.message}`));
+        }))).catch((error) => problems.push(`could not answer ${request.url}: ${error.message}`));
       }
     });
 
