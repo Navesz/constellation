@@ -2,7 +2,7 @@ import type { AuditResponse } from "./achievements.ts";
 import { isAuditResponse } from "./audit-contract.ts";
 import { constellationExportFilename } from "./export-filename.ts";
 import { normalizeGitHubLogin } from "./github-profile.ts";
-import { PUBLIC_SITE_URL } from "./site.ts";
+import { APP_ROOT_PATHS, PAGES_SITE_URL, PUBLIC_SITE_URL } from "./site.ts";
 
 export const AUDIT_EXPORT_FORMAT = "constellation-audit";
 export const AUDIT_EXPORT_VERSION = 2;
@@ -85,7 +85,7 @@ function validAuditShareUrl(
   const login = url.searchParams.get("login");
   const comparison = url.searchParams.get("compare");
 
-  return url.pathname === "/"
+  return APP_ROOT_PATHS.includes(url.pathname)
     && url.username === ""
     && url.password === ""
     && url.hash === ""
@@ -110,7 +110,7 @@ export function buildAuditShareUrl(
   }
 
   const url = new URL(baseUrl);
-  url.pathname = "/";
+  if (!APP_ROOT_PATHS.includes(url.pathname)) url.pathname = "/";
   url.search = "";
   url.hash = "";
   url.username = "";
@@ -122,7 +122,10 @@ export function buildAuditShareUrl(
 
 export function isOfficialAuditShareUrl(value: string) {
   try {
-    return new URL(value).origin === new URL(PUBLIC_SITE_URL).origin;
+    const url = new URL(value);
+    // github.io hosts other projects of the same account, so the path counts there.
+    return url.origin === new URL(PUBLIC_SITE_URL).origin
+      || `${url.origin}${url.pathname}` === `${PAGES_SITE_URL}/`;
   } catch {
     return false;
   }

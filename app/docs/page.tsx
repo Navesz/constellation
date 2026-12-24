@@ -9,7 +9,11 @@ import {
 } from "@/lib/openapi";
 import { AUDIT_SCHEMA_PATH } from "@/lib/audit-schema";
 import { AUDIT_EXPORT_SCHEMA_PATH, AUDIT_EXPORT_VERSION } from "@/lib/audit-export";
+import { DEPLOYMENT_KIND } from "@/lib/deployment";
+import { STATIC_CONTRACT_PATHS, sitePath } from "@/lib/site";
 import { ExportValidator } from "./export-validator";
+
+const HAS_API = DEPLOYMENT_KIND === "server";
 
 export const metadata: Metadata = {
   title: "Guia da API — Constellation",
@@ -103,12 +107,19 @@ export default function ApiDocsPage() {
             </p>
           </div>
           <dl className="docs-contract-card">
-            <div><dt>Base</dt><dd>{PUBLIC_SITE_URL}</dd></div>
+            <div><dt>Base</dt><dd>{HAS_API ? PUBLIC_SITE_URL : "http://localhost:3000"}</dd></div>
             <div><dt>Formato</dt><dd>JSON · UTF-8</dd></div>
-            <div><dt>Acesso</dt><dd>Dados públicos · site privado</dd></div>
+            <div><dt>Acesso</dt><dd>{HAS_API ? "Dados públicos · site privado" : "Dados públicos · rode o projeto"}</dd></div>
             <div><dt>CORS</dt><dd>GET, HEAD e OPTIONS</dd></div>
           </dl>
         </header>
+
+        {HAS_API ? null : (
+          <p className="docs-static-note">
+            Este site é estático e não responde a estas rotas: aqui o seu navegador consulta o GitHub
+            diretamente. A API existe quando você roda o projeto, com <code>npm ci</code> e <code>npm run dev</code>.
+          </p>
+        )}
 
         <section className="docs-section docs-quickstart" aria-labelledby="quickstart-title">
           <div>
@@ -117,7 +128,7 @@ export default function ApiDocsPage() {
             <p>
               O perfil público é a única fonte obrigatória. Repositórios, pull requests e selos
               podem falhar isoladamente sem transformar a auditoria inteira em erro. O exemplo
-              usa o projeto local; na implantação privada, faça a chamada na sessão autorizada.
+              usa o projeto local{HAS_API ? "; na implantação privada, faça a chamada na sessão autorizada" : ""}.
             </p>
           </div>
           <pre aria-label="Exemplo de consulta com curl"><code>{curlExample}</code></pre>
@@ -166,10 +177,10 @@ export default function ApiDocsPage() {
               <code> HEAD</code> antes de consultar o GitHub, evitando consumo externo acidental.
             </p>
             <div className="docs-contract-links">
-              <a href={OPENAPI_PATH}>Abrir OpenAPI <span aria-hidden="true">↗</span></a>
-              <a href={AUDIT_SCHEMA_PATH}>Abrir JSON Schema <span aria-hidden="true">↗</span></a>
-              <a href={AUDIT_EXPORT_SCHEMA_PATH}>Validar exportações <span aria-hidden="true">↗</span></a>
-              <a href={STATUS_PATH}>Ver status <span aria-hidden="true">↗</span></a>
+              <a href={HAS_API ? OPENAPI_PATH : sitePath(STATIC_CONTRACT_PATHS.openApi)}>Abrir OpenAPI <span aria-hidden="true">↗</span></a>
+              <a href={HAS_API ? AUDIT_SCHEMA_PATH : sitePath(STATIC_CONTRACT_PATHS.auditSchema)}>Abrir JSON Schema <span aria-hidden="true">↗</span></a>
+              <a href={HAS_API ? AUDIT_EXPORT_SCHEMA_PATH : sitePath(STATIC_CONTRACT_PATHS.exportSchema)}>Validar exportações <span aria-hidden="true">↗</span></a>
+              {HAS_API ? <a href={STATUS_PATH}>Ver status <span aria-hidden="true">↗</span></a> : null}
             </div>
           </div>
           <pre aria-label="Exemplo de integração no navegador"><code>{browserExample}</code></pre>
@@ -216,7 +227,7 @@ export default function ApiDocsPage() {
             <h2 id="principles-title">O que uma integração deve preservar.</h2>
           </div>
           <ul>
-            <li><strong>Dados públicos:</strong> a aplicação não pede token do GitHub nem acessa informações privadas; a hospedagem atual pode exigir a sessão do proprietário.</li>
+            <li><strong>Dados públicos:</strong> a aplicação não pede token do GitHub nem acessa informações privadas{HAS_API ? "; a hospedagem atual pode exigir a sessão do proprietário" : ""}.</li>
             <li><strong>Parcial é parcial:</strong> consulte <code>sources</code> antes de calcular ou comparar métricas.</li>
             <li><strong>Cache consciente:</strong> a resposta pode ser compartilhada por alguns minutos; atualizações manuais usam uma chave curta e limitada.</li>
             <li><strong>Monitoramento isolado:</strong> use a rota de status para disponibilidade da aplicação e a auditoria somente quando precisar consultar um perfil.</li>

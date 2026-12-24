@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Staged copy of the app and local scratch files.
+    ".pages/**",
+    "work/**",
   ]),
 ]);
 

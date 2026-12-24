@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { headers } from "next/headers";
-import { resolveSiteOrigin } from "@/lib/site";
+import { siteOriginForMetadata } from "@/lib/request-origin";
 import "./globals.css";
+import "./sky.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -19,8 +19,7 @@ const description =
   "Mapeie conquistas, marcos e sinais públicos de um perfil do GitHub sem gamificação artificial.";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const incomingHeaders = await headers();
-  const siteOrigin = resolveSiteOrigin(incomingHeaders);
+  const siteOrigin = await siteOriginForMetadata();
 
   return {
     metadataBase: new URL(siteOrigin),

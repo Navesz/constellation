@@ -110,6 +110,10 @@ test("builds canonical share routes without inherited path, query or fragment", 
     buildAuditShareUrl("http://localhost:3000/anything", "octocat"),
     "http://localhost:3000/?login=octocat",
   );
+  assert.equal(
+    buildAuditShareUrl("https://navesz.github.io/constellation/", "octocat", "hubot"),
+    "https://navesz.github.io/constellation/?login=octocat&compare=hubot",
+  );
   assert.throws(() => buildAuditShareUrl("javascript:alert(1)", "octocat"));
   assert.throws(() => buildAuditShareUrl("https://example.test", "-invalid"));
   assert.throws(() => buildAuditDataExport({
@@ -120,6 +124,10 @@ test("builds canonical share routes without inherited path, query or fragment", 
 
 test("identifies only the deployed Constellation origin as official", () => {
   assert.equal(isOfficialAuditShareUrl(AUDIT_EXPORT_SCHEMA_URL.replace("/api/export/schema/2", "/?login=octocat")), true);
+  assert.equal(isOfficialAuditShareUrl("https://navesz.github.io/constellation/?login=octocat"), true);
+  // The same host serves other projects of the account.
+  assert.equal(isOfficialAuditShareUrl("https://navesz.github.io/other/?login=octocat"), false);
+  assert.equal(isOfficialAuditShareUrl("https://navesz.github.io/?login=octocat"), false);
   assert.equal(isOfficialAuditShareUrl("http://localhost:3000/?login=octocat"), false);
   assert.equal(isOfficialAuditShareUrl("https://example.test/?login=octocat"), false);
   assert.equal(isOfficialAuditShareUrl("not a URL"), false);
@@ -191,6 +199,7 @@ test("rejects malformed, private or extended export envelopes", () => {
   assert.equal(parseAuditDataExport({ ...current, shareUrl: "javascript:alert(1)" }), null);
   assert.equal(parseAuditDataExport({ ...current, shareUrl: "https://example.test/?login=hubot" }), null);
   assert.equal(parseAuditDataExport({ ...current, shareUrl: "https://example.test/docs?login=octocat" }), null);
+  assert.equal(parseAuditDataExport({ ...current, shareUrl: "https://navesz.github.io/constellation/docs/?login=octocat" }), null);
   assert.equal(parseAuditDataExport({ ...current, shareUrl: "https://example.test/?login=octocat&next=phishing" }), null);
   assert.equal(parseAuditDataExport({ ...current, shareUrl: "https://example.test/?login=octocat#redirect" }), null);
   assert.equal(parseAuditDataExport({ ...current, shareUrl: "https://user:secret@example.test/?login=octocat" }), null);

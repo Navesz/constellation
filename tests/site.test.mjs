@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PUBLIC_SITE_URL, resolveSiteOrigin } from "../lib/site.ts";
+import {
+  APP_ROOT_PATHS,
+  PAGES_SITE_URL,
+  PUBLIC_SITE_URL,
+  resolveSiteOrigin,
+  sitePath,
+} from "../lib/site.ts";
 
 test("uses the canonical production origin for trusted deployment headers", () => {
   assert.equal(resolveSiteOrigin(new Headers({
@@ -31,4 +37,10 @@ test("falls back to production for untrusted or malformed forwarded origins", ()
   ]) {
     assert.equal(resolveSiteOrigin(new Headers(headers)), PUBLIC_SITE_URL);
   }
+});
+
+test("keeps every address at the root when the app has its own host", () => {
+  assert.equal(sitePath("/?login=octocat"), "/?login=octocat");
+  assert.equal(PAGES_SITE_URL, "https://navesz.github.io/constellation");
+  assert.deepEqual(APP_ROOT_PATHS, ["/", "/constellation/"]);
 });
