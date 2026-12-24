@@ -1,4 +1,5 @@
 import type { AuditResponse, AuditSourceAvailability } from "./achievements";
+import { badgesOutOfReach } from "./github-audit.ts";
 import { formatGitHubRetryAt } from "./github-request.ts";
 import type { Locale } from "./i18n/locale.ts";
 import { wordsFor } from "./i18n/words.ts";
@@ -32,6 +33,7 @@ export function buildAuditEvidenceSources(audit: AuditResponse, locale: Locale):
   function lost(source: "achievements" | "mergedPullRequests" | "repositories") {
     const diagnostic = audit.sourceDiagnostics?.[source];
     if (!diagnostic) return words.readingUnavailable;
+    if (source === "achievements" && badgesOutOfReach(audit)) return words.leftOut(diagnostic.message);
     const time = diagnostic.retryAt ? formatGitHubRetryAt(diagnostic.retryAt) : null;
     return time ? words.lostUntil(diagnostic.message, time) : words.lost(diagnostic.message);
   }

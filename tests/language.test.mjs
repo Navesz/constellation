@@ -108,7 +108,7 @@ test("writes numbers and dates the way each language reads them", () => {
   assert.equal(formatDay("2026-07-31", "pt-BR"), "31 de jul. de 2026");
 });
 
-test("keeps the Portuguese files exactly as they were before the English version", async () => {
+test("keeps every sentence and number of the stored Portuguese files", async () => {
   assert.deepEqual(
     await Promise.all(["polar-lights", "lost-signal", "quiet-comet"]
       .map((login) => auditAccount(login, { locale: "pt-BR" }))),

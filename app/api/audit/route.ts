@@ -1,6 +1,6 @@
 import { AUDIT_SCHEMA_VERSION } from "@/lib/achievements";
 import { GITHUB_API_HEADERS, auditFailure, auditProfile } from "@/lib/github-audit";
-import { normalizeGitHubLogin, parseVisibleAchievements } from "@/lib/github-profile";
+import { normalizeGitHubLogin, readVisibleAchievements } from "@/lib/github-profile";
 import { LANGUAGE_PARAMETER, chooseLocale } from "@/lib/i18n/locale";
 import { wordsFor } from "@/lib/i18n/words";
 import { PUBLIC_API_LINK_HEADER } from "@/lib/openapi";
@@ -25,11 +25,10 @@ async function readProfileBadges(login: string) {
   });
 
   if (!response.ok) throw githubFailureFromResponse(response);
-  try {
-    return parseVisibleAchievements(await response.text(), login);
-  } catch (error) {
+  const html = await response.text().catch((error) => {
     throw new GitHubRequestError("invalid-response", response.status, { cause: error });
-  }
+  });
+  return readVisibleAchievements(html, login);
 }
 
 function auditError(

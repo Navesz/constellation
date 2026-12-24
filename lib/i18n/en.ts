@@ -132,6 +132,7 @@ export const en = {
     publicRepositories: "public repositories",
     noRepository: "no repository of its own",
     generatedOn: "Audit generated on",
+    badgesNotRead: "not read on this site",
     partialAudit: "partial audit",
   },
 
@@ -162,8 +163,14 @@ export const en = {
     empty: "The data is still here; pick another filter.",
     showAll: "Show all",
     status: {
+    unknownTitle: "The visible badges are unknown.",
+    unknown: "The badges did not answer in this reading, so none can be listed here.",
+    outOfReach: "GitHub shows badges only on the profile page, which this site cannot open.",
+    measuredAnyway: "The ones below grow with public counts, and those were measured.",
+    seeOnGitHub: (login: string) => `See the badges of @${login} on GitHub`,
       unavailable: "Badge unavailable",
       historicalVisible: "Historical · recognized on the profile",
+      notRead: "Badge not read",
       historicalClosed: "Historical · event closed",
       discovered: (tier: number) => `Found on the profile · level ${tier}`,
       unlocked: (tier: number) => `Unlocked · level ${tier}`,
@@ -312,6 +319,8 @@ export const en = {
     onlyPrimary: "only on the main one",
     onlySecondary: "only on the second one",
     achievements: "Compared achievements",
+    badgesUnread: (login: string) => `The badges of @${login} were not read, so the two profiles are not compared by badge.`,
+    noBadgesRead: "The badges of these two profiles were not read, so they are not compared by badge.",
     achievement: "Achievement",
     events: "events",
     eventsOf: (name: string, login: string) => `Open the events of ${name} for ${login}`,
@@ -338,6 +347,7 @@ export const en = {
     readingUnavailable: "reading unavailable",
     lost: (reason: string) => `unavailable · ${reason}`,
     lostUntil: (reason: string, time: string) => `unavailable · ${reason} · try again after ${time}`,
+    leftOut: (reason: string) => `not read here · ${reason}`,
     profile: {
       label: "Public profile",
       method: "Public users API",
@@ -488,6 +498,7 @@ export const en = {
     "invalid-response": "GitHub returned an invalid response",
     network: "network failure while asking GitHub",
     badgesNeedAServer:
+    incompleteSearch: "GitHub ran out of time and answered with a part of the search",
       "GitHub shows badges only on the profile page, which a static site cannot read; here only the example profiles have that reading stored",
   },
   warnings: {
@@ -495,6 +506,7 @@ export const en = {
     mergedPullRequests: "The pull request search did not answer; that count is unavailable.",
     achievements: "The public badges did not answer; the state of the achievements may be incomplete.",
     because: (message: string, reason: string) => `${message} Reason: ${reason}.`,
+    badgesNeedAServer: "The badges were not read: GitHub shows them only on the profile page, which a static site cannot open.",
     retryAfter: (message: string, time: string) => `${message} Try again after ${time}.`,
     badgesReadAt: (time: string) => `Badges read on ${time}. The other numbers are from this reading.`,
   },

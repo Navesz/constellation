@@ -140,6 +140,22 @@ test("summarizes shared and profile-exclusive visible achievements", () => {
   assert.equal(comparison.achievements.length, 3);
 });
 
+test("does not count shared badges when those of one profile were not read", () => {
+  const unread = audit({
+    visibleAchievementCount: null,
+    achievements: ["quickdraw", "pull-shark"].map((slug) =>
+      achievement(slug, false, { badgeStatus: "unavailable", measurementKind: "unavailable", current: null })),
+  });
+  for (const [primary, secondary] of [[audit(), unread], [unread, audit()], [unread, unread]]) {
+    const { sharedUnlocked, primaryOnlyUnlocked, secondaryOnlyUnlocked, achievements } = compareProfiles(primary, secondary);
+    assert.deepEqual([sharedUnlocked, primaryOnlyUnlocked, secondaryOnlyUnlocked], [null, null, null]);
+    assert.equal(achievements.length, 2);
+  }
+
+  const none = audit({ visibleAchievementCount: 0, achievements: [achievement("quickdraw", false)] });
+  assert.equal(compareProfiles(none, none).sharedUnlocked, 0);
+});
+
 test("does not format a private achievement counter as zero progress", () => {
   const comparison = compareProfiles(
     audit({ achievements: [achievement("quickdraw", false, { current: null })] }),

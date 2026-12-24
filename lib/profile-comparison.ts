@@ -40,9 +40,10 @@ export type ComparisonAchievement = {
 export type ProfileComparison = {
   metrics: ComparisonMetric[];
   achievements: ComparisonAchievement[];
-  sharedUnlocked: number;
-  primaryOnlyUnlocked: string[];
-  secondaryOnlyUnlocked: string[];
+  /** Null when the badges of a profile were not read: nobody knows what the two share. */
+  sharedUnlocked: number | null;
+  primaryOnlyUnlocked: string[] | null;
+  secondaryOnlyUnlocked: string[] | null;
 };
 
 type ComparableAudit = {
@@ -227,12 +228,13 @@ export function compareProfiles(
       secondary: achievementState(secondaryAchievement),
     };
   });
-  const primaryOnlyUnlocked = achievements
-    .filter((achievement) => achievement.primary.unlocked && !achievement.secondary.unlocked)
-    .map((achievement) => achievement.slug);
-  const secondaryOnlyUnlocked = achievements
-    .filter((achievement) => achievement.secondary.unlocked && !achievement.primary.unlocked)
-    .map((achievement) => achievement.slug);
+  const bothRead = primary.visibleAchievementCount !== null && secondary.visibleAchievementCount !== null;
+  const unlockedOn = (onPrimary: boolean, onSecondary: boolean) => (bothRead
+    ? achievements
+        .filter((achievement) =>
+          achievement.primary.unlocked === onPrimary && achievement.secondary.unlocked === onSecondary)
+        .map((achievement) => achievement.slug)
+    : null);
 
   const compared = (id: ComparisonMetricId, read: (audit: ComparableAudit) => number | null) =>
     metric(id, signals[id], read(primary), read(secondary));
@@ -247,10 +249,8 @@ export function compareProfiles(
       compared("publicRepositories", (audit) => audit.profile.publicRepos),
     ],
     achievements,
-    sharedUnlocked: achievements.filter(
-      (achievement) => achievement.primary.unlocked && achievement.secondary.unlocked,
-    ).length,
-    primaryOnlyUnlocked,
-    secondaryOnlyUnlocked,
+    sharedUnlocked: unlockedOn(true, true)?.length ?? null,
+    primaryOnlyUnlocked: unlockedOn(true, false),
+    secondaryOnlyUnlocked: unlockedOn(false, true),
   };
 }

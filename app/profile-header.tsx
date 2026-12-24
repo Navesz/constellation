@@ -6,6 +6,7 @@ import type { AuditResponse } from "@/lib/achievements";
 import { buildAuditRequestUrl } from "@/lib/audit-request";
 import type { AuditShareResult } from "@/lib/audit-sharing";
 import { DEPLOYMENT_KIND } from "@/lib/deployment";
+import { badgesOutOfReach } from "@/lib/github-audit";
 import { formatCompact, formatCount } from "@/lib/i18n/format";
 import { useLanguage } from "./language";
 
@@ -34,7 +35,6 @@ function Metrics({ audit }: { audit: AuditResponse }) {
   return (
     <div role="group" aria-label={words.metrics}>
       <dl className="metric-grid">
-        <Metric label={words.visibleAchievements} value={visibleAchievementCount} />
         <Metric label={words.mergedPullRequests} value={metrics.mergedPullRequests} />
         <Metric label={words.topRepositoryStars} value={repositoriesRead ? topRepository?.stars ?? 0 : null}>
           <dd className="metric-source">
@@ -46,6 +46,11 @@ function Metrics({ audit }: { audit: AuditResponse }) {
           </dd>
         </Metric>
         <Metric label={words.publicRepositories} value={profile.publicRepos} />
+        <Metric label={words.visibleAchievements} value={visibleAchievementCount}>
+          {visibleAchievementCount === null ? (
+            <dd className="metric-source">{badgesOutOfReach(audit) ? words.badgesNotRead : report.unavailable}</dd>
+          ) : null}
+        </Metric>
       </dl>
     </div>
   );

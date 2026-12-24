@@ -32,10 +32,14 @@ export function filterAchievements(
   return achievements;
 }
 
-export function countAchievementFilters(achievements: AchievementProgress[]): Record<AchievementFilter, number> {
+/** How many each filter shows; null for the visible ones when the badges were not read. */
+export function countAchievementFilters(
+  achievements: AchievementProgress[],
+): Record<AchievementFilter, number | null> {
+  const badgesRead = achievements.every((achievement) => achievement.badgeStatus !== "unavailable");
   return {
     all: achievements.length,
-    visible: achievements.filter((achievement) => achievement.unlocked).length,
+    visible: badgesRead ? achievements.filter((achievement) => achievement.unlocked).length : null,
     actionable: achievements.filter(isActionableAchievement).length,
     historical: achievements.filter((achievement) => achievement.earningStatus === "historical").length,
     withoutPublicCounter: achievements.filter(hasNoPublicCounter).length,

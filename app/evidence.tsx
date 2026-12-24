@@ -1,15 +1,20 @@
 "use client";
 
 import type { AuditResponse } from "@/lib/achievements";
-import { buildAuditEvidenceSources } from "@/lib/audit-sources";
+import { buildAuditEvidenceSources, type AuditEvidenceSource } from "@/lib/audit-sources";
+import { badgesOutOfReach } from "@/lib/github-audit";
 import { useLanguage } from "./language";
 
 function SourceList({ audit }: { audit: AuditResponse }) {
   const { locale } = useLanguage();
+  const state = ({ id, status }: AuditEvidenceSource) => {
+    if (status === "available") return "is-available";
+    return id === "achievements" && badgesOutOfReach(audit) ? "is-left-out" : "is-unavailable";
+  };
   return (
     <ol>
       {buildAuditEvidenceSources(audit, locale).map((source) => (
-        <li className={source.status === "available" ? "is-available" : "is-unavailable"} key={source.id}>
+        <li className={state(source)} key={source.id}>
           <h3>{source.label}</h3>
           <p className="evidence-result">
             <span className="evidence-status" aria-hidden="true"><i /></span>

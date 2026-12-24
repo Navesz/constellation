@@ -167,7 +167,7 @@ export function buildAuditHtml(options: AuditReportOptions) {
             <tbody>${metricRows}</tbody>
           </table>
         </div>
-        <p>${escapeHtml(report.sharedAchievements)}: <strong>${count(result.sharedUnlocked)}</strong>. ${escapeHtml(report.exclusive(first))}: <strong>${count(result.primaryOnlyUnlocked.length)}</strong>. ${escapeHtml(report.exclusive(second))}: <strong>${count(result.secondaryOnlyUnlocked.length)}</strong>.</p>
+        <p>${escapeHtml(report.sharedAchievements)}: <strong>${count(result.sharedUnlocked)}</strong>. ${escapeHtml(report.exclusive(first))}: <strong>${count(result.primaryOnlyUnlocked?.length ?? null)}</strong>. ${escapeHtml(report.exclusive(second))}: <strong>${count(result.secondaryOnlyUnlocked?.length ?? null)}</strong>.</p>
       </section>
       ${renderEvidenceTable(comparison, report.sourcesOf(second))}`;
   }

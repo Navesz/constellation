@@ -3,7 +3,7 @@ import { AuditReadingError, readAuditApiResponse } from "./audit-contract.ts";
 import { buildAuditRequestUrl } from "./audit-request.ts";
 import { DEPLOYMENT_KIND, type DeploymentKind } from "./deployment.ts";
 import { featuredLogin, isFeaturedProfile, type FeaturedProfile } from "./featured.ts";
-import { GITHUB_API_HEADERS, auditFailure, auditProfile } from "./github-audit.ts";
+import { GITHUB_API_HEADERS, auditFailure, auditProfile, lostSince } from "./github-audit.ts";
 import { GitHubRequestError, formatGitHubRetryAt, githubFailureDiagnostic } from "./github-request.ts";
 import { DEFAULT_LOCALE } from "./i18n/locale.ts";
 import type { Say } from "./i18n/words.ts";
@@ -66,6 +66,16 @@ export async function readSky(
   }
 }
 
+/** The latest chart this browser can show without asking GitHub, for when a new reading failed. */
+export async function readPreviousSky(
+  login: string,
+  { fetcher = fetch, store = sessionStore() }: Pick<ReadingOptions, "fetcher" | "store"> = {},
+): Promise<SkyData | null> {
+  return readSessionCache<SkyData>(store, `sky:${login.toLowerCase()}`)
+    ?? (await readFeaturedProfile(login, fetcher))?.sky
+    ?? null;
+}
+
 export function skyFailureMessage(error: unknown): Say {
   const { reason, retryAt } = error instanceof GitHubRequestError ? error : { reason: "network", retryAt: null };
   if (reason === "not-found") return (words) => words.sky.noSuchUser;
@@ -89,14 +99,26 @@ export async function readAudit(
     fetcher = fetch,
     store = sessionStore(),
     kind = DEPLOYMENT_KIND,
-  }: ReadingOptions & { signal?: AbortSignal; kind?: DeploymentKind } = {},
+    previous = null,
+  }: ReadingOptions & {
+    signal?: AbortSignal;
+    kind?: DeploymentKind;
+    /** The reading on the screen. A refresh that would lose a part of it fails instead. */
+    previous?: AuditResponse | null;
+  } = {},
 ): Promise<AuditResponse> {
+  function accept(audit: AuditResponse) {
+    const lost = refresh ? lostSince(previous, audit) : null;
+    if (lost) throw new AuditReadingError(lost);
+    return audit;
+  }
+
   if (kind === "server") {
     const response = await fetcher(buildAuditRequestUrl(login, refresh), { signal }).catch((error) => {
       if (signal?.aborted) throw error;
       throw new AuditReadingError((words) => words.failures.network);
     });
-    return readAuditApiResponse(response, fallback);
+    return accept(await readAuditApiResponse(response, fallback));
   }
 
   const key = `audit:${login.toLowerCase()}`;
@@ -104,8 +126,9 @@ export async function readAudit(
   if (stored) return stored;
 
   const badges = (await readFeaturedProfile(login, fetcher))?.badges ?? null;
+  let audit;
   try {
-    const audit = await auditProfile(login, {
+    audit = await auditProfile(login, {
       locale: DEFAULT_LOCALE,
       fetcher,
       readAchievements: async () => {
@@ -114,9 +137,11 @@ export async function readAudit(
       },
       notes: badges ? [badgesReadAt(badges.readAt)] : [],
     });
-    writeSessionCache(store, key, audit);
-    return audit;
   } catch (error) {
-    throw new AuditReadingError(auditFailure(error).say);
+    // Nothing stands between this browser and GitHub, so a lost connection is the reader's.
+    const offline = error instanceof GitHubRequestError && error.reason === "network";
+    throw new AuditReadingError(offline ? (words) => words.failures.network : auditFailure(error).say);
   }
+  writeSessionCache(store, key, accept(audit));
+  return audit;
 }

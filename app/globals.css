@@ -500,6 +500,13 @@ footer {
   font-size: 0.78rem;
 }
 
+.comparison-note {
+  margin: 26px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 .comparison-table-wrap {
   margin-top: 26px;
   overflow-x: auto;

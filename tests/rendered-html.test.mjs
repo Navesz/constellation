@@ -724,6 +724,7 @@ test("returns official context for a visible historical achievement", async (con
     }
     if (url === "https://github.com/octocat") {
       return new Response(`
+        <meta property="profile:username" content="octocat" />
         <a href="/octocat?achievement=mars-2020-contributor&amp;tab=achievements">
           <img alt="Achievement: Mars 2020 Contributor">
         </a>
@@ -756,6 +757,7 @@ test("returns official context for a visible historical achievement", async (con
 test("selects the top repository from a star-sorted search across the full profile", async (context) => {
   const originalFetch = globalThis.fetch;
   const requestedUrls = [];
+  let page = '<meta property="profile:username" content="prolific-user" />';
   context.after(() => {
     globalThis.fetch = originalFetch;
   });
@@ -798,7 +800,7 @@ test("selects the top repository from a star-sorted search across the full profi
     if (url.startsWith("https://api.github.com/search/issues")) {
       return Response.json({ total_count: 17 });
     }
-    if (url === "https://github.com/prolific-user") return new Response("");
+    if (url === "https://github.com/prolific-user") return new Response(page);
 
     return new Response("Unexpected request", { status: 500 });
   };
@@ -824,8 +826,19 @@ test("selects the top repository from a star-sorted search across the full profi
     mergedPullRequests: null,
     repositories: null,
   });
+  assert.equal(audit.visibleAchievementCount, 0);
   assert.equal(
     requestedUrls.some((url) => url.includes("/users/prolific-user/repos")),
     false,
   );
+
+  // A page that is not the profile says nothing about its badges, least of all that there are none.
+  page = "<title>Sign in to GitHub</title>";
+  const signedOut = await (await worker.fetch(
+    new Request("http://localhost/api/audit?login=prolific-user"),
+    environment,
+    executionContext,
+  )).json();
+  assert.equal(signedOut.visibleAchievementCount, null);
+  assert.equal(signedOut.sourceDiagnostics.achievements.reason, "invalid-response");
 });

@@ -4,10 +4,11 @@ import {
   type AuditResponse,
 } from "./achievements.ts";
 import type { ParsedAchievement } from "./github-profile.ts";
-import type { Locale } from "./i18n/locale.ts";
+import { LOCALES, type Locale } from "./i18n/locale.ts";
 import { wordsFor, type Say, type Words } from "./i18n/words.ts";
 import {
   GitHubRequestError,
+  completeSearch,
   fetchGitHubWithTimeout,
   formatGitHubRetryAt,
   githubFailureDiagnostic,
@@ -56,10 +57,14 @@ export type AuditProfileOptions = {
 };
 
 /** One sentence per missing source, in the order the page reads them. */
-export function sourceWarnings(diagnostics: AuditResponse["sourceDiagnostics"], { warnings }: Words) {
+export function sourceWarnings(
+  sourceDiagnostics: AuditResponse["sourceDiagnostics"],
+  { diagnostics, warnings }: Words,
+) {
   return (["repositories", "mergedPullRequests", "achievements"] as const).flatMap((source) => {
-    const diagnostic = diagnostics[source];
+    const diagnostic = sourceDiagnostics[source];
     if (!diagnostic) return [];
+    if (diagnostic.message === diagnostics.badgesNeedAServer) return [warnings.badgesNeedAServer];
     const reason = warnings.because(warnings[source], diagnostic.message);
     const retryLabel = diagnostic.retryAt ? formatGitHubRetryAt(diagnostic.retryAt) : null;
     return retryLabel ? [warnings.retryAfter(reason, retryLabel)] : [reason];
@@ -91,12 +96,15 @@ export async function auditProfile(
 
   const profile = await githubJson<GitHubUser>(`https://api.github.com/users/${encodeURIComponent(login)}`);
   const [repositorySearchResult, mergedSearchResult, achievementsResult] = await Promise.allSettled([
-    githubJson<GitHubRepositorySearch>(
-      `https://api.github.com/search/repositories?q=${encodeURIComponent(`user:${login} fork:false`)}&sort=stars&order=desc&per_page=1`,
-    ),
+    // GitHub refuses to search an account without public repositories, as if it did not exist.
+    profile.public_repos === 0
+      ? { items: [] }
+      : githubJson<GitHubRepositorySearch>(
+          `https://api.github.com/search/repositories?q=${encodeURIComponent(`user:${login} fork:false`)}&sort=stars&order=desc&per_page=1`,
+        ).then(completeSearch),
     githubJson<{ total_count: number }>(
       `https://api.github.com/search/issues?q=${encodeURIComponent(`is:pr author:${login} is:merged`)}`,
-    ),
+    ).then(completeSearch),
     readAchievements(profile.login),
   ]);
 
@@ -172,6 +180,19 @@ export async function auditProfile(
   };
 }
 
+/**
+ * What a new reading lost of an older one, as a sentence, or null when it has everything.
+ * Two readings are never mixed, because an audit has one date.
+ */
+export function lostSince(previous: AuditResponse | null | undefined, audit: AuditResponse): Say | null {
+  const kept = previous?.profile.login.toLowerCase() === audit.profile.login.toLowerCase() ? previous.sources : null;
+  const source = (["repositories", "mergedPullRequests", "achievements"] as const)
+    .find((name) => kept?.[name] === "available" && audit.sources[name] === "unavailable");
+  if (!source) return null;
+  const only = { achievements: null, mergedPullRequests: null, repositories: null, [source]: audit.sourceDiagnostics[source] };
+  return (words) => sourceWarnings(only, words)[0] ?? words.warnings[source];
+}
+
 export type AuditFailure = {
   status: 404 | 429 | 502 | 504;
   say: Say;
@@ -181,6 +202,22 @@ export type AuditFailure = {
 /** A note about dates is a warning too, but only a missing source makes a reading partial. */
 export function isPartialAudit(audit: AuditResponse) {
   return Object.values(audit.sources).includes("unavailable");
+}
+
+/**
+ * Whether the badges are missing because this site never asks for them, which is not a failure.
+ * The versioned shape of an audit has no field for it; the sentence of its diagnostic says it.
+ */
+export function badgesOutOfReach({ sourceDiagnostics }: AuditResponse) {
+  const message = sourceDiagnostics.achievements?.message;
+  return LOCALES.some((locale) => wordsFor(locale).diagnostics.badgesNeedAServer === message);
+}
+
+/** Whether a source that was asked did not answer. */
+export function missedAnAnswer(audit: AuditResponse) {
+  const { achievements, ...others } = audit.sources;
+  return Object.values(others).includes("unavailable")
+    || (achievements === "unavailable" && !badgesOutOfReach(audit));
 }
 
 /** The same words for the same failure, whether the API answers or the page asks GitHub itself. */

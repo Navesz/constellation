@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FEATURED_LOGINS } from "../lib/featured.ts";
 import { GITHUB_API_HEADERS } from "../lib/github-audit.ts";
-import { parseVisibleAchievements } from "../lib/github-profile.ts";
+import { readVisibleAchievements } from "../lib/github-profile.ts";
 import { fetchGitHubWithTimeout, githubFailureFromResponse } from "../lib/github-request.ts";
 import { readSkyData } from "../lib/sky-data.ts";
 
@@ -25,7 +25,7 @@ const headers = {
 async function readBadges(login) {
   const response = await fetchGitHubWithTimeout(`https://github.com/${login}`, { headers: agent });
   if (!response.ok) throw githubFailureFromResponse(response);
-  return { readAt: new Date().toISOString(), achievements: parseVisibleAchievements(await response.text(), login) };
+  return { readAt: new Date().toISOString(), achievements: readVisibleAchievements(await response.text(), login) };
 }
 
 function previous(path) {
@@ -65,5 +65,5 @@ for (const login of FEATURED_LOGINS) {
   writeFileSync(path, serialize({ sky, badges }));
   console.log(`${login}: ${sky.repositories.length} of ${sky.total} repositories, ${badges?.achievements.length ?? "no"} badges`);
 }
-// A failed reading keeps yesterday's file and its date, so the site still builds.
+// A failed reading keeps the stored file and its date, so the site still builds.
 if (failures) console.error(`${failures} reading(s) failed`);

@@ -1,5 +1,6 @@
 import {
   GitHubRequestError,
+  completeSearch,
   fetchGitHubWithTimeout,
   githubFailureFromResponse,
 } from "./github-request.ts";
@@ -151,6 +152,7 @@ export async function readSkyData(login: string, options: SkyReadOptions = {}): 
     if (typeof result?.total_count !== "number" || !Array.isArray(result.items)) {
       throw new GitHubRequestError("invalid-response");
     }
+    completeSearch(result);
     total = result.total_count;
     rows.push(...result.items);
     if (rows.length >= total || result.items.length < SKY_PAGE_SIZE) break;

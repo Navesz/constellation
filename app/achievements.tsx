@@ -11,6 +11,7 @@ import {
   milestonePercent,
   selectClosestMilestone,
   type AchievementProgress,
+  type AuditResponse,
 } from "@/lib/achievements";
 import {
   ACHIEVEMENT_FILTERS,
@@ -18,6 +19,7 @@ import {
   filterAchievements,
   type AchievementFilter,
 } from "@/lib/achievement-filters";
+import { badgesOutOfReach } from "@/lib/github-audit";
 import { githubAchievementDetailUrl } from "@/lib/github-profile";
 import { formatCount, formatDay } from "@/lib/i18n/format";
 import type { Words } from "@/lib/i18n/words";
@@ -84,7 +86,11 @@ function statusLabel(achievement: AchievementProgress, { status }: Words["achiev
   return achievement.unlocked ? status.unlocked(achievement.tier) : status.notVisible;
 }
 
-function AchievementRow({ achievement, login }: { achievement: AchievementProgress; login: string }) {
+function AchievementRow({ achievement, login, status }: {
+  achievement: AchievementProgress;
+  login: string;
+  status?: string;
+}) {
   const { locale, words } = useLanguage();
   const text = words.achievements;
   const eventsUrl = achievement.unlocked ? githubAchievementDetailUrl(login, achievement.slug) : null;
@@ -95,7 +101,7 @@ function AchievementRow({ achievement, login }: { achievement: AchievementProgre
         <summary>
           <span className="achievement-glyph" aria-hidden="true">{GLYPHS[achievement.slug] ?? "·"}</span>
           <h3>{achievement.name}</h3>
-          <span className="achievement-status">{statusLabel(achievement, text)}</span>
+          <span className="achievement-status">{status ?? statusLabel(achievement, text)}</span>
           {achievement.earningStatus === "historical" ? null : (
             <>
               <ProgressBar achievement={achievement} />
@@ -162,12 +168,50 @@ export function ClosestMilestone({ achievements }: { achievements: AchievementPr
   );
 }
 
-export function AchievementMap({ achievements, login }: { achievements: AchievementProgress[]; login: string }) {
+/** On a site that cannot read badges: the few whose public count was measured, and where to see the rest. */
+function MeasuredAchievements({ audit: { achievements, profile } }: { audit: AuditResponse }) {
+  const text = useLanguage().words.achievements;
+  const measured = achievements.filter(({ measurementKind }) => measurementKind === "measured");
+  return (
+    <section className="achievements" aria-labelledby="achievements-title">
+      <div className="section-heading">
+        <h2 id="achievements-title">{text.title}</h2>
+        <p>{text.outOfReach}{measured.length ? ` ${text.measuredAnyway}` : ""}</p>
+      </div>
+      {measured.length ? (
+        <ul className="achievement-list">
+          {measured.map((achievement) => (
+            <AchievementRow
+              key={achievement.slug}
+              achievement={achievement}
+              login={profile.login}
+              status={text.status.notRead}
+            />
+          ))}
+        </ul>
+      ) : null}
+      <p className="achievement-link">
+        <a href={`${profile.htmlUrl}?tab=achievements`} target="_blank" rel="noreferrer">
+          {text.seeOnGitHub(profile.login)} <span aria-hidden="true">↗</span>
+        </a>
+      </p>
+    </section>
+  );
+}
+
+export function AchievementMap({ audit }: { audit: AuditResponse }) {
+  return badgesOutOfReach(audit)
+    ? <MeasuredAchievements audit={audit} />
+    : <AchievementCatalog achievements={audit.achievements} login={audit.profile.login} />;
+}
+
+function AchievementCatalog({ achievements, login }: { achievements: AchievementProgress[]; login: string }) {
   const { locale, words } = useLanguage();
   const text = words.achievements;
   const [filter, setFilter] = useState<AchievementFilter>("all");
   const counts = useMemo(() => countAchievementFilters(achievements), [achievements]);
   const shown = useMemo(() => filterAchievements(achievements, filter), [achievements, filter]);
+  const unknown = counts[filter] === null;
 
   return (
     <section className="achievements" aria-labelledby="achievements-title">
@@ -191,7 +235,7 @@ export function AchievementMap({ achievements, login }: { achievements: Achievem
               aria-pressed={filter === id}
               onClick={() => setFilter(id)}
             >
-              {text.filters[id]} <span>{counts[id]}</span>
+              {text.filters[id]} <span>{counts[id] ?? "—"}</span>
             </button>
           ))}
         </div>
@@ -214,8 +258,8 @@ export function AchievementMap({ achievements, login }: { achievements: Achievem
         </ul>
       ) : (
         <div className="achievement-empty" id="achievement-map" role="status">
-          <strong>{text.emptyTitle}</strong>
-          <p>{text.empty}</p>
+          <strong>{unknown ? text.unknownTitle : text.emptyTitle}</strong>
+          <p>{unknown ? text.unknown : text.empty}</p>
           <button type="button" onClick={() => setFilter("all")}>{text.showAll}</button>
         </div>
       )}

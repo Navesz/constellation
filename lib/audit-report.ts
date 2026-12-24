@@ -182,8 +182,8 @@ export function buildAuditMarkdown(options: AuditReportOptions) {
       "",
       [
         `${report.sharedAchievements}: **${count(result.sharedUnlocked)}**.`,
-        `${report.exclusive(first)}: **${count(result.primaryOnlyUnlocked.length)}**.`,
-        `${report.exclusive(second)}: **${count(result.secondaryOnlyUnlocked.length)}**.`,
+        `${report.exclusive(first)}: **${count(result.primaryOnlyUnlocked?.length ?? null)}**.`,
+        `${report.exclusive(second)}: **${count(result.secondaryOnlyUnlocked?.length ?? null)}**.`,
       ].join(" "),
       "",
       `### ${report.sourcesOf(second)}`,

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { wordsFor } from "../lib/i18n/words.ts";
+import { skyFailureMessage } from "../lib/profile-reading.ts";
 import { SKY_MAX_REPOSITORIES, readSkyData, skyRepositories } from "../lib/sky-data.ts";
 
 function row(name, changes = {}) {
@@ -110,6 +112,19 @@ test("keeps the most starred repositories of a larger account and says how many 
   assert.equal(sky.repositories.length, SKY_MAX_REPOSITORIES);
   assert.equal(sky.repositories.at(-1).stars, 701);
   assert.equal(sky.total, 1132);
+});
+
+test("does not draw a search that GitHub left unfinished as if it were the whole account", async () => {
+  const listing = github([[row("recent")]], { last: 12 });
+  const unfinished = async (input) => (String(input).includes("/search/")
+    ? Response.json({ total_count: 120, incomplete_results: true, items: [row("found")] })
+    : listing.fetcher(input));
+  const error = await readSkyData("octocat", { fetcher: unfinished }).catch((caught) => caught);
+  assert.equal(error.reason, "upstream-error");
+  assert.equal(
+    skyFailureMessage(error)(wordsFor("en")),
+    "The repositories could not be read: GitHub ran out of time and answered with a part of the search.",
+  );
 });
 
 test("stops searching when an account with many forks has few repositories of its own", async () => {

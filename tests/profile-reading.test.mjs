@@ -3,14 +3,16 @@ import test from "node:test";
 import { auditFailureMessage, isAuditResponse } from "../lib/audit-contract.ts";
 import { localizeAudit } from "../lib/audit-language.ts";
 import { buildAuditMarkdown } from "../lib/audit-report.ts";
-import { isPartialAudit } from "../lib/github-audit.ts";
+import { badgesOutOfReach, isPartialAudit, missedAnAnswer } from "../lib/github-audit.ts";
 import { wordsFor } from "../lib/i18n/words.ts";
 import {
   readAudit,
   readFeaturedProfile,
+  readPreviousSky,
   readSky,
   skyFailureMessage,
 } from "../lib/profile-reading.ts";
+import { auditAccount } from "./audit-fixtures.mjs";
 import { SESSION_CACHE_MS, readSessionCache, writeSessionCache } from "../lib/session-cache.ts";
 
 const failed = () => "failed";
@@ -50,7 +52,7 @@ function featured(readAt) {
 }
 
 /** Stands in for the network and remembers every address the browser would ask for. */
-function network({ stored = null, limited = false } = {}) {
+function network({ stored = null, limited = false, answers = {} } = {}) {
   const requested = [];
   const fetcher = async (input) => {
     const url = String(input);
@@ -61,6 +63,8 @@ function network({ stored = null, limited = false } = {}) {
     if (limited) {
       return new Response("limited", { status: 403, headers: { "x-ratelimit-reset": "2208988800" } });
     }
+    const special = Object.keys(answers).find((part) => url.includes(part));
+    if (special) return answers[special]();
     if (/^https:\/\/api\.github\.com\/users\/[\w-]+$/.test(url)) return Response.json(user(url.split("/").at(-1)));
     if (url.includes("/repos?")) return Response.json([repository]);
     if (url.includes("/search/repositories?")) return Response.json({ total_count: 1, items: [repository] });
@@ -93,8 +97,60 @@ test("says that badges are unavailable on a static page, never zero", async () =
   assert.equal(audit.visibleAchievementCount, null);
   assert.deepEqual(audit.sourceDiagnostics.achievements, { reason: "network", message: english.diagnostics.badgesNeedAServer });
   assert.ok(audit.achievements.every(({ badgeStatus }) => badgeStatus === "unavailable"));
-  assert.ok(audit.warnings.some((warning) => warning.includes(english.diagnostics.badgesNeedAServer)));
+  assert.deepEqual(audit.warnings, [english.warnings.badgesNeedAServer]);
   assert.ok(isPartialAudit(audit));
+});
+
+test("tells badges that this site never asks for apart from a source that did not answer", async () => {
+  const quiet = await readAudit("octocat", failed, { fetcher: network().fetcher, store: null, kind: "pages" });
+  for (const audit of [quiet, localizeAudit(quiet, "pt-BR")]) {
+    assert.equal(badgesOutOfReach(audit), true);
+    assert.equal(missedAnAnswer(audit), false);
+  }
+  assert.deepEqual(localizeAudit(quiet, "pt-BR").warnings, [portuguese.warnings.badgesNeedAServer]);
+
+  const broken = network({ answers: { "/search/issues?": () => new Response("", { status: 503 }) } });
+  const audit = await readAudit("octocat", failed, { fetcher: broken.fetcher, store: null, kind: "pages" });
+  assert.equal(audit.metrics.mergedPullRequests, null);
+  assert.equal(missedAnAnswer(audit), true);
+  assert.equal(audit.warnings.length, 2);
+
+  // The server does ask for the badges, so there their absence is a failure.
+  const lost = await auditAccount("lost-signal", { locale: "en" });
+  assert.equal(badgesOutOfReach(lost), false);
+  const badgesOnly = { ...lost, sources: { achievements: "unavailable", mergedPullRequests: "available", repositories: "available" } };
+  assert.equal(missedAnAnswer(badgesOnly), true);
+});
+
+test("reads an account without public repositories as zero, although GitHub refuses the search", async () => {
+  const refusal = () => Response.json({ message: "Validation Failed" }, { status: 422 });
+  const empty = network({
+    answers: {
+      "/users/ghost": () => Response.json({ ...user("ghost"), public_repos: 0 }),
+      "/search/repositories?": refusal,
+    },
+  });
+  const audit = await readAudit("ghost", failed, { fetcher: empty.fetcher, store: null, kind: "pages" });
+  assert.equal(audit.sources.repositories, "available");
+  assert.equal(audit.metrics.topRepository, null);
+  assert.equal(audit.achievements.find(({ slug }) => slug === "starstruck").current, 0);
+  assert.equal(empty.requested.some((url) => url.includes("/search/repositories?")), false);
+
+  // Where the profile counts repositories, the same refusal is a gap.
+  const refused = network({ answers: { "/search/repositories?": refusal } });
+  const gap = await readAudit("octocat", failed, { fetcher: refused.fetcher, store: null, kind: "pages" });
+  assert.equal(gap.sources.repositories, "unavailable");
+});
+
+test("does not take a part of a search for the whole count", async () => {
+  const partial = () => Response.json({ total_count: 3, incomplete_results: true, items: [repository] });
+  const { fetcher } = network({ answers: { "/search/": partial } });
+  const audit = await readAudit("octocat", failed, { fetcher, store: null, kind: "pages" });
+  assert.equal(audit.metrics.mergedPullRequests, null);
+  assert.equal(audit.metrics.topRepository, null);
+  assert.equal(audit.sourceDiagnostics.mergedPullRequests.message, english.diagnostics.incompleteSearch);
+  assert.ok(isAuditResponse(audit));
+  assert.equal(localizeAudit(audit, "pt-BR").sourceDiagnostics.repositories.message, portuguese.diagnostics.incompleteSearch);
 });
 
 test("uses the stored badges of an example profile and says when they were read", async () => {
@@ -133,8 +189,10 @@ test("asks the API of the deployment when there is one", async () => {
 
 test("tells a lost connection apart from a request that was given up", async () => {
   const offline = async () => { throw new TypeError("Failed to fetch"); };
-  const error = await rejection(readAudit("octocat", failed, { fetcher: offline, store: null, kind: "server" }));
-  assert.equal(auditFailureMessage(error, failed)(english), english.failures.network);
+  for (const kind of ["server", "pages"]) {
+    const error = await rejection(readAudit("octocat", failed, { fetcher: offline, store: null, kind }));
+    assert.equal(auditFailureMessage(error, failed)(english), english.failures.network, kind);
+  }
 
   const controller = new AbortController();
   controller.abort();
@@ -160,6 +218,43 @@ test("reuses a reading for a few minutes and reads again when asked", async () =
   await readAudit("octocat", failed, { ...options, refresh: "token" });
   await readSky("octocat", { ...options, refresh: "token" });
   assert.ok(requested.length > first);
+});
+
+test("keeps the numbers on the screen when a refresh would lose one of them", async () => {
+  const store = memory();
+  const previous = await readAudit("octocat", failed, { fetcher: network().fetcher, store, kind: "pages" });
+  const limited = () => new Response("", { status: 403, headers: { "x-ratelimit-reset": "2208988800" } });
+  const { fetcher } = network({ answers: { "/search/issues?": limited } });
+  const again = { fetcher, store, kind: "pages", refresh: "token", previous };
+
+  const error = await rejection(readAudit("octocat", failed, again));
+  assert.equal(
+    auditFailureMessage(error, failed)(english),
+    `${english.warnings.mergedPullRequests} Reason: ${english.diagnostics["rate-limit"]}. Try again after 2040-01-01 00:00:00 UTC.`,
+  );
+  assert.match(auditFailureMessage(error, failed)(portuguese), /^A busca de pull requests não respondeu.*2040-01-01/);
+  // Nor does the poorer reading take the place of the good one in the memory of the tab.
+  assert.equal((await readAudit("octocat", failed, { fetcher, store, kind: "pages" })).metrics.mergedPullRequests, 17);
+
+  // Without an older number there is nothing to lose, and the reading arrives with its gap.
+  for (const options of [{ ...again, previous: null }, { ...again, previous: { ...previous, profile: user("hubot") } }]) {
+    assert.equal((await readAudit("octocat", failed, options)).metrics.mergedPullRequests, null);
+  }
+  // Badges that were never there are not lost.
+  const { fetcher: calm } = network();
+  assert.equal((await readAudit("octocat", failed, { ...again, fetcher: calm })).metrics.mergedPullRequests, 17);
+});
+
+test("finds the latest chart without asking GitHub when a new reading failed", async () => {
+  const stored = featured("2020-01-01T00:00:00.000Z");
+  const { fetcher, requested } = network({ stored, limited: true });
+  const store = memory();
+  assert.equal((await readPreviousSky("antfu", { fetcher, store })).readAt, "2020-01-01T00:00:00.000Z");
+  assert.equal(await readPreviousSky("octocat", { fetcher, store }), null);
+  assert.deepEqual(requested, ["/featured/antfu.json"]);
+
+  await readSky("octocat", { fetcher: network().fetcher, store });
+  assert.equal((await readPreviousSky("Octocat", { fetcher, store })).repositories[0].name, "live");
 });
 
 test("forgets a stored reading after five minutes and survives a blocked storage", () => {

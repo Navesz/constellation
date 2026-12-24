@@ -68,7 +68,7 @@ Delta calculado como @lost-signal − @polar-lights.
 | seguindo | 9 | 10 | +1 |
 | repositórios públicos | 31 | 2 | −29 |
 
-Conquistas visíveis em comum: **0**. Exclusivas de @polar-lights: **5**. Exclusivas de @lost-signal: **0**.
+Conquistas visíveis em comum: **indisponível**. Exclusivas de @polar-lights: **indisponível**. Exclusivas de @lost-signal: **indisponível**.
 
 ### Fontes de @lost-signal
 

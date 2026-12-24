@@ -38,6 +38,16 @@ export function githubFailureFromStatus(status: number) {
   return new GitHubRequestError("upstream-error", status);
 }
 
+/** A search that ran out of time answers with what it had found: a part, never the count. */
+export function completeSearch<Result extends object>(result: Result): Result {
+  if ((result as { incomplete_results?: unknown } | null)?.incomplete_results === true) {
+    throw new GitHubRequestError("upstream-error", 200, {
+      detail: (words) => words.diagnostics.incompleteSearch,
+    });
+  }
+  return result;
+}
+
 function validIsoTimestamp(timestampMs: number) {
   const date = new Date(timestampMs);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();

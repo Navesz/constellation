@@ -18,6 +18,7 @@ import {
   normalizeGitHubLogin,
   parseVisibleAchievements,
 } from "../lib/github-profile.ts";
+  readVisibleAchievements,
 
 // These assertions are the Portuguese of before the English version, unchanged.
 const buildAchievementProgress = (visible, metrics, options) =>
@@ -113,6 +114,25 @@ test("labels badge-derived counts as confirmed minimums", () => {
   assert.equal(pullShark.currentIsMinimum, true);
   assert.equal(pullShark.progressLabel, "pelo menos 16 de 128");
   assert.equal(pullShark.confidenceLabel, "mínimo confirmado pelo selo");
+});
+
+test("reads no badges as zero only on the page of that very profile", () => {
+  const page = (login, body = "") => `<head><meta property="profile:username" content="${login}" /></head>${body}`;
+  const badge = '<a href="/octocat?achievement=yolo&amp;tab=achievements"><img alt="Achievement: YOLO"></a>';
+
+  assert.deepEqual(readVisibleAchievements(page("OctoCat"), "octocat"), []);
+  assert.equal(readVisibleAchievements(page("octocat", badge), "octocat").length, 1);
+  // The profile text can link to the badge of somebody else.
+  assert.deepEqual(readVisibleAchievements(page("octocat", badge.replace("/octocat", "/hubot")), "octocat"), []);
+
+  for (const [what, html] of [
+    ["a request to sign in", "<title>Sign in to GitHub</title>Please sign in to continue"],
+    ["an empty answer", ""],
+    ["another profile", page("hubot")],
+    ["badges written in a new way", page("octocat", badge.replaceAll(/<img[^>]*>/g, "<svg></svg>"))],
+  ]) {
+    assert.throws(() => readVisibleAchievements(html, "octocat"), { reason: "invalid-response" }, what);
+  }
 });
 
 test("keeps public repository stars as a measured signal", () => {

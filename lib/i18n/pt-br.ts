@@ -125,6 +125,7 @@ export const ptBR: Words = {
     publicRepositories: "repositórios públicos",
     noRepository: "nenhum repositório autoral",
     generatedOn: "Auditoria gerada em",
+    badgesNotRead: "não lidas neste site",
     partialAudit: "auditoria parcial",
   },
 
@@ -155,8 +156,14 @@ export const ptBR: Words = {
     empty: "Os dados continuam preservados; escolha outro filtro.",
     showAll: "Mostrar todas",
     status: {
+    unknownTitle: "Não se sabe quais selos estão visíveis.",
+    unknown: "Os selos não responderam nesta leitura, então nenhum pode aparecer aqui.",
+    outOfReach: "O GitHub só mostra os selos na página do perfil, que este site não consegue abrir.",
+    measuredAnyway: "As conquistas abaixo crescem com contagens públicas, e essas foram medidas.",
+    seeOnGitHub: (login) => `Ver os selos de @${login} no GitHub`,
       unavailable: "Selo indisponível",
       historicalVisible: "Histórica · reconhecida no perfil",
+      notRead: "Selo não lido",
       historicalClosed: "Histórica · evento encerrado",
       discovered: (tier) => `Detectada no perfil · nível ${tier}`,
       unlocked: (tier) => `Desbloqueada · nível ${tier}`,
@@ -303,6 +310,8 @@ export const ptBR: Words = {
     onlyPrimary: "apenas no principal",
     onlySecondary: "apenas no segundo",
     achievements: "Conquistas comparadas",
+    badgesUnread: (login) => `Os selos de @${login} não foram lidos, então os dois perfis não são comparados por selo.`,
+    noBadgesRead: "Os selos destes dois perfis não foram lidos, então eles não são comparados por selo.",
     achievement: "Conquista",
     events: "eventos",
     eventsOf: (name, login) => `Abrir os eventos de ${name} para ${login}`,
@@ -329,6 +338,7 @@ export const ptBR: Words = {
     readingUnavailable: "leitura indisponível",
     lost: (reason) => `indisponível · ${reason}`,
     lostUntil: (reason, time) => `indisponível · ${reason} · tente novamente após ${time}`,
+    leftOut: (reason) => `não lidos aqui · ${reason}`,
     profile: {
       label: "Perfil público",
       method: "API pública de usuários",
@@ -476,6 +486,7 @@ export const ptBR: Words = {
     "invalid-response": "GitHub retornou uma resposta inválida",
     network: "falha de rede ao consultar o GitHub",
     badgesNeedAServer:
+    incompleteSearch: "o GitHub ficou sem tempo e respondeu com uma parte da busca",
       "o GitHub só mostra os selos na página do perfil, que um site estático não consegue ler; aqui só os perfis de exemplo têm essa leitura gravada",
   },
   warnings: {
@@ -483,6 +494,7 @@ export const ptBR: Words = {
     mergedPullRequests: "A busca de pull requests não respondeu; esse contador ficou indisponível.",
     achievements: "Os selos públicos não responderam; o estado das conquistas pode estar incompleto.",
     because: (message, reason) => `${message} Motivo: ${reason}.`,
+    badgesNeedAServer: "Os selos não foram lidos: o GitHub só os mostra na página do perfil, que um site estático não consegue abrir.",
     retryAfter: (message, time) => `${message} Tente novamente após ${time}.`,
     badgesReadAt: (time) => `Selos lidos em ${time}. Os outros números são desta leitura.`,
   },

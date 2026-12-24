@@ -4,7 +4,7 @@ import Image from "next/image";
 import type { FormEvent, RefObject } from "react";
 import type { AuditResponse } from "@/lib/achievements";
 import { downloadTextFile } from "@/lib/browser-download";
-import { isPartialAudit } from "@/lib/github-audit";
+import { missedAnAnswer } from "@/lib/github-audit";
 import { githubAchievementDetailUrl } from "@/lib/github-profile";
 import { formatChange, formatCount } from "@/lib/i18n/format";
 import type { Say } from "@/lib/i18n/words";
@@ -60,6 +60,7 @@ function ComparisonResult({ primary, secondary, onRemove, onSwap, swapDisabled, 
   const comparison = compareProfiles(primary, secondary, locale);
   const [first, second] = [primary.profile.login, secondary.profile.login];
   const count = (value: number | null) => (value === null ? "—" : formatCount(value, locale));
+  const unread = [primary, secondary].filter(({ visibleAchievementCount }) => visibleAchievementCount === null);
 
   function downloadCsv() {
     downloadTextFile(
@@ -102,7 +103,7 @@ function ComparisonResult({ primary, secondary, onRemove, onSwap, swapDisabled, 
         ))}
       </div>
 
-      {isPartialAudit(secondary) ? (
+      {missedAnAnswer(secondary) ? (
         <p className="comparison-warning" role="status">{text.partial}</p>
       ) : null}
 
@@ -132,31 +133,40 @@ function ComparisonResult({ primary, secondary, onRemove, onSwap, swapDisabled, 
         </table>
       </div>
 
-      <div className="comparison-summary" role="group" aria-label={text.summary}>
-        <span><strong>{comparison.sharedUnlocked}</strong> {text.shared}</span>
-        <span><strong>{comparison.primaryOnlyUnlocked.length}</strong> {text.onlyPrimary}</span>
-        <span><strong>{comparison.secondaryOnlyUnlocked.length}</strong> {text.onlySecondary}</span>
-      </div>
+      {/* What two profiles share is unknown as soon as the badges of one of them are. */}
+      {unread.length ? (
+        <p className="comparison-note">
+          {unread.length === 1 ? text.badgesUnread(unread[0].profile.login) : text.noBadgesRead}
+        </p>
+      ) : (
+        <>
+          <div className="comparison-summary" role="group" aria-label={text.summary}>
+            <span><strong>{count(comparison.sharedUnlocked)}</strong> {text.shared}</span>
+            <span><strong>{count(comparison.primaryOnlyUnlocked?.length ?? null)}</strong> {text.onlyPrimary}</span>
+            <span><strong>{count(comparison.secondaryOnlyUnlocked?.length ?? null)}</strong> {text.onlySecondary}</span>
+          </div>
 
-      <table className="comparison-table is-achievements">
-        <caption>{text.achievements}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{text.achievement}</th>
-            <th scope="col">@{first}</th>
-            <th scope="col">@{second}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {comparison.achievements.map((achievement) => (
-            <tr key={achievement.slug}>
-              <th scope="row">{achievement.name}</th>
-              <AchievementState achievement={achievement} side="primary" login={first} />
-              <AchievementState achievement={achievement} side="secondary" login={second} />
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          <table className="comparison-table is-achievements">
+            <caption>{text.achievements}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{text.achievement}</th>
+                <th scope="col">@{first}</th>
+                <th scope="col">@{second}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {comparison.achievements.map((achievement) => (
+                <tr key={achievement.slug}>
+                  <th scope="row">{achievement.name}</th>
+                  <AchievementState achievement={achievement} side="primary" login={first} />
+                  <AchievementState achievement={achievement} side="secondary" login={second} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
     </div>
   );
 }
@@ -207,7 +217,7 @@ export function Comparison({
               name="compare"
               defaultValue={login ?? ""}
               placeholder="monalisa"
-              maxLength={40}
+              maxLength={200}
               list="recent-github-profiles"
               autoComplete="off"
               autoCapitalize="none"

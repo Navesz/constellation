@@ -555,6 +555,16 @@
   text-underline-offset: 3px;
 }
 
+.achievement-link {
+  margin: 16px 0 0;
+  font-size: 0.9rem;
+}
+
+.achievement-link a {
+  color: var(--signal-dark);
+  text-underline-offset: 3px;
+}
+
 .achievement-empty {
   border-block: 1px solid var(--line);
   padding: 32px 0;
@@ -662,6 +672,16 @@
   border-radius: 0;
   background: transparent;
   transform: rotate(45deg);
+}
+
+/* Never asked for, which is not a failure: an open circle, in the quiet colour. */
+.evidence-ledger li.is-left-out .evidence-result {
+  color: var(--muted);
+}
+
+.evidence-ledger li.is-left-out .evidence-status i {
+  border: 2px solid var(--muted);
+  background: transparent;
 }
 
 .evidence-ledger li a {
