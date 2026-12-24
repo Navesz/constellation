@@ -8,6 +8,7 @@ import {
   type SkyLayout,
   type SkyPoint,
   type SkyStar,
+  type SkyYear,
 } from "./sky-layout.ts";
 import { skyCount, skyDate, skyWords, type SkyLocale } from "./sky-text.ts";
 
@@ -33,11 +34,11 @@ export const SKY_INKS: Record<SkyTheme, SkyInk> = {
     soft: "#a9b3b8",
     mark: "#ff5c35",
     hues: {
-      blue: "#6d9ff0",
-      amber: "#fed15c",
-      mint: "#9becc1",
-      coral: "#ec5f3f",
-      pink: "#f695d0",
+      blue: "#5d93e8",
+      amber: "#fbcb4d",
+      mint: "#3dcf9c",
+      coral: "#f2663b",
+      pink: "#fca9f2",
       plain: "#f4eedd",
     },
   },
@@ -49,12 +50,12 @@ export const SKY_INKS: Record<SkyTheme, SkyInk> = {
     soft: "#565f63",
     mark: "#c2350f",
     hues: {
-      blue: "#233f83",
-      amber: "#ac8135",
-      mint: "#249671",
-      coral: "#c51304",
-      pink: "#a93aab",
-      plain: "#3a4550",
+      blue: "#1c59b4",
+      amber: "#ac7c32",
+      mint: "#006f49",
+      coral: "#bf1800",
+      pink: "#7b1e7c",
+      plain: "#16222c",
     },
   },
 };
@@ -156,8 +157,12 @@ export function drawSky(layout: SkyLayout, theme: SkyTheme, locale: SkyLocale): 
     }));
   }
 
+  const { opening } = layout;
+  const turn = Math.PI * 2;
   for (const ring of layout.rings) {
-    back.push(circle(ring.distance, {
+    back.push(node("path", {
+      d: arc(center, ring.distance, ring.opening, turn - ring.opening),
+      fill: "none",
       stroke: ink.ink,
       "stroke-opacity": 0.26,
       "stroke-width": fix(hair),
@@ -172,7 +177,7 @@ export function drawSky(layout: SkyLayout, theme: SkyTheme, locale: SkyLocale): 
   let tens = "";
   const count = layout.stars.length;
   for (let order = 0; order < count; order += 1) {
-    const angle = (Math.PI * 2 * (order + 0.5)) / count;
+    const angle = opening + ((turn - opening * 2) * (order + 0.5)) / count;
     const long = (order + 1) % 10 === 0;
     const mark = `M${at(polar(center, angle, radius))}L${at(polar(center, angle, radius + band * (long ? 0.3 : 0.17)))}`;
     if (long) tens += mark;
@@ -183,27 +188,39 @@ export function drawSky(layout: SkyLayout, theme: SkyTheme, locale: SkyLocale): 
 
   let spokes = "";
   let gates = "";
-  for (const { from } of layout.years) {
-    gates += `M${at(polar(center, from, radius))}L${at(polar(center, from, rim))}`;
-    spokes += `M${at(polar(center, from, radius * 0.075))}L${at(polar(center, from, radius))}`;
+  const last = layout.years.at(-1);
+  for (const angle of [...layout.years.map(({ from }) => from), ...(last ? [last.to] : [])]) {
+    gates += `M${at(polar(center, angle, radius))}L${at(polar(center, angle, rim))}`;
+    spokes += `M${at(polar(center, angle, radius * 0.075))}L${at(polar(center, angle, radius))}`;
   }
   if (spokes) back.push(node("path", { d: spokes, stroke: ink.ink, "stroke-opacity": 0.13, "stroke-width": fix(hair) }));
   if (gates) back.push(node("path", { d: gates, stroke: ink.ink, "stroke-width": fix(hair * 1.4) }));
   back.push(circle(radius, { stroke: ink.ink, "stroke-width": fix(hair * 1.9) }));
   back.push(circle(rim, { stroke: ink.ink, "stroke-width": fix(hair) }));
   back.push(circle(rim + 4 * scale, { stroke: ink.ink, "stroke-width": fix(hair * 2.8) }));
+  if (last) {
+    // The turn starts here and runs clockwise.
+    const lane = radius + band * 0.5;
+    const half = (band * 0.17) / lane;
+    back.push(node("path", {
+      d: `M${at(polar(center, -half, lane + band * 0.15))}L${at(polar(center, half, lane))}L${at(polar(center, -half, lane - band * 0.15))}Z`,
+      fill: ink.soft,
+    }));
+  }
 
-  // Year names follow the rim; the lower half reads from the inside so none is upside down.
+  // Dates follow the rim; the lower half reads from the inside so none is upside down.
   const rimText = Math.max(12, 14 * type);
-  layout.years.forEach(({ year, from, to }, index) => {
-    const label = String(year);
-    const width = measureMono(label, rimText, 0.08);
+  const taken: [number, number][] = [];
+  const rimLabel = (label: string, from: number, to: number, fontSize: number, fill: string) => {
     const middle = (from + to) / 2;
     const lower = middle > Math.PI / 2 && middle < Math.PI * 1.5;
-    const distance = radius + band * 0.65 + (lower ? rimText * 0.36 : -rimText * 0.36);
-    if ((to - from) * distance < width + 6 * scale) return;
+    const distance = radius + band * 0.65 + (lower ? fontSize * 0.36 : -fontSize * 0.36);
+    const width = measureMono(label, fontSize, 0.08);
+    if ((to - from) * distance < width + 6 * scale) return false;
     const half = (width / 2 + 4 * scale) / distance;
-    const id = `sky-year-${index}`;
+    if (taken.some(([start, end]) => middle - half < end && middle + half > start)) return false;
+    const id = `sky-date-${taken.length}`;
+    taken.push([middle - half, middle + half]);
     back.push(node("path", {
       id,
       d: lower ? arc(center, distance, middle + half, middle - half) : arc(center, distance, middle - half, middle + half),
@@ -211,10 +228,28 @@ export function drawSky(layout: SkyLayout, theme: SkyTheme, locale: SkyLocale): 
     }));
     back.push(node(
       "text",
-      { class: "mono", "font-size": fix(rimText), "letter-spacing": "0.08em", fill: ink.ink, "text-anchor": "middle" },
+      { class: "mono", "font-size": fix(fontSize), "letter-spacing": "0.08em", fill, "text-anchor": "middle" },
       node("textPath", { href: `#${id}`, startOffset: "50%" }, label),
     ));
-  });
+    return true;
+  };
+  const monthsOf = (year: SkyYear) =>
+    layout.months.filter(({ from, to }) => from >= year.from && to <= year.to);
+  for (const year of layout.years) {
+    const label = String(year.year);
+    const [first] = monthsOf(year);
+    // Among its months a year is written where it begins, as on a ruler.
+    if (first && rimLabel(label, first.from, first.to, rimText, ink.ink)) continue;
+    if (!rimLabel(label, year.from, year.to, rimText, ink.ink)) {
+      rimLabel(label.slice(2), year.from, year.to, rimText, ink.ink);
+    }
+  }
+  let monthMarks = "";
+  for (const { month, from, to } of layout.months) {
+    monthMarks += `M${at(polar(center, from, radius))}L${at(polar(center, from, radius + band * 0.42))}`;
+    rimLabel(words.months[month], from, to, Math.max(12, rimText * 0.9), ink.soft);
+  }
+  if (monthMarks) back.push(node("path", { d: monthMarks, stroke: ink.ink, "stroke-width": fix(hair * 1.2) }));
 
   for (const { hue, lines } of layout.figures) {
     let path = "";
@@ -281,11 +316,11 @@ export function drawSky(layout: SkyLayout, theme: SkyTheme, locale: SkyLocale): 
       "text",
       {
         class: "mono",
-        x: fix(ring.label.x),
-        y: fix(ring.label.y + ring.label.height * 0.76),
+        x: fix(center.x),
+        y: fix(ring.label.y + ring.label.height * 0.8),
         "font-size": fix(smallText),
+        "text-anchor": "middle",
         fill: ink.soft,
-        ...halo,
       },
       words.age(ring.days),
     ));
@@ -305,6 +340,8 @@ export function drawSky(layout: SkyLayout, theme: SkyTheme, locale: SkyLocale): 
       name.text,
     ));
   }
+  const leaders = layout.labels.map(({ leader }) => (leader ? `M${at(leader.from)}L${at(leader.to)}` : "")).join("");
+  if (leaders) front.push(node("path", { class: "name", d: leaders, stroke: ink.ink, "stroke-opacity": 0.75, "stroke-width": fix(hair) }));
   for (const label of layout.labels) {
     front.push(node(
       "text",

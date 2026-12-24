@@ -17,8 +17,8 @@ import { sitePath } from "@/lib/site";
 import type { SkyData, SkyRepository } from "@/lib/sky-data";
 import { SKY_INKS, repositoryUrl, starGlyph, type SkyTheme } from "@/lib/sky-draw";
 import { SKY_FORMATS, skyFilename, skyPng, skyReadmeSnippet, type SkyFormat } from "@/lib/sky-export";
-import { layoutLanguages, starSize } from "@/lib/sky-layout";
-import { skyCount, skyDate, skyElapsed, skyWords } from "@/lib/sky-text";
+import { layoutLanguages, magnitudeScale, starSize } from "@/lib/sky-layout";
+import { skyCount, skyDate, skyElapsed, skyMagnitude, skyWords } from "@/lib/sky-text";
 import { SkyChart } from "./sky-chart";
 
 const LOCALE = "pt-BR";
@@ -115,8 +115,6 @@ function ProfileReading({ data, headingRef }: {
   );
 }
 
-const LEGEND_STARS = [0, 10, 100, 1000, 10_000, 100_000];
-
 function Legend({ data, theme, glyph }: { data: SkyData; theme: SkyTheme; glyph: number }) {
   const ink = SKY_INKS[theme];
   const languages = useMemo(() => layoutLanguages(data.repositories), [data]);
@@ -125,7 +123,7 @@ function Legend({ data, theme, glyph }: { data: SkyData; theme: SkyTheme; glyph:
       <div>
         <h3>{words.legendStars}</h3>
         <ul className="sky-legend-stars">
-          {LEGEND_STARS.map((stars) => {
+          {magnitudeScale(data.repositories).map((stars) => {
             const size = starSize(stars, glyph, data.repositories.length);
             const [shape] = starGlyph({ x: 26, y: 26 }, size, stars, ink.ink, false, ink.sheet, glyph);
             return (
@@ -135,7 +133,7 @@ function Legend({ data, theme, glyph }: { data: SkyData; theme: SkyTheme; glyph:
                     ? <circle cx={26} cy={26} r={size} fill={ink.ink} />
                     : <path d={String(shape.attrs?.d)} fill={ink.ink} />}
                 </svg>
-                {stars >= 1000 ? `${stars / 1000}k` : stars}
+                {skyMagnitude(stars)}
               </li>
             );
           })}

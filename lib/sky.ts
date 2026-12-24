@@ -15,6 +15,7 @@ import {
 import { SKY_FONT_FACES } from "./sky-fonts.ts";
 import {
   layoutSky,
+  magnitudeScale,
   measureMono,
   measureText,
   starReach,
@@ -22,7 +23,7 @@ import {
   type SkyLayout,
   type SkyPoint,
 } from "./sky-layout.ts";
-import { skyCount, skyDate, skyWords, type SkyLocale } from "./sky-text.ts";
+import { skyCount, skyDate, skyMagnitude, skyWords, type SkyLocale } from "./sky-text.ts";
 
 export type SkyOptions = {
   width?: number;
@@ -32,12 +33,6 @@ export type SkyOptions = {
   /** Stars leave the centre once, in creation order. Off for a still picture. */
   motion?: boolean;
 };
-
-const MAGNITUDES = [0, 10, 100, 1000, 10_000, 100_000];
-
-function compactMagnitude(value: number) {
-  return value >= 1000 ? `${value / 1000}k` : String(value);
-}
 
 type Sheet = {
   k: number;
@@ -178,6 +173,9 @@ export function skySheet(data: SkyData, options: SkyOptions = {}): SkyNode {
       "font-size": fix(titleSize),
       "letter-spacing": `${tracking}em`,
       fill: ink.ink,
+      // Tight letters meet edge to edge; the thin stroke closes the seam between them.
+      stroke: ink.ink,
+      "stroke-width": fix(titleSize * 0.007),
     }, name),
     ...facts.map((fact, index) => print(fact, sheet.facts.x, sheet.facts.y + index * factSize * 1.42, factSize, {
       "text-anchor": sheet.facts.anchor === "end" ? "end" : undefined,
@@ -189,12 +187,11 @@ export function skySheet(data: SkyData, options: SkyOptions = {}): SkyNode {
     print(label.toUpperCase(), x, y, text.heading, { "letter-spacing": "0.14em", fill: ink.soft });
   const legend: SkyNode[] = [];
 
-  const brightest = Math.max(0, ...data.repositories.map(({ stars }) => stars));
-  const shown = MAGNITUDES.filter((value, index) => value === 0 || MAGNITUDES[index - 1] < brightest);
+  const shown = magnitudeScale(data.repositories);
   const sizes = shown.map((value) => starSize(value, layout.glyph, count));
   const slots = shown.map((value, index) => Math.max(
     starReach(sizes[index], value) * 2,
-    measureMono(compactMagnitude(value), text.item),
+    measureMono(skyMagnitude(value), text.item),
   ));
   const room = sheet.magnitude.width - slots.reduce((sum, slot) => sum + slot, 0);
   const gap = Math.min(36 * k, room / Math.max(1, shown.length - 1));
@@ -211,7 +208,7 @@ export function skySheet(data: SkyData, options: SkyOptions = {}): SkyNode {
       ink.sheet,
       layout.glyph,
     ));
-    legend.push(print(compactMagnitude(value), x, sheet.magnitude.y + 90 * k + text.item, text.item, { "text-anchor": "middle" }));
+    legend.push(print(skyMagnitude(value), x, sheet.magnitude.y + 90 * k + text.item, text.item, { "text-anchor": "middle" }));
     cursor += slots[index] + gap;
   });
 

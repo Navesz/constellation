@@ -119,6 +119,11 @@ export function skyCount(value: number, locale: SkyLocale) {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, locale === "en" ? "," : ".");
 }
 
+/** Steps of the magnitude scale: 100, 1k, 10k. */
+export function skyMagnitude(value: number) {
+  return value >= 1000 ? `${value / 1000}k` : String(value);
+}
+
 /** Time gone by, in whole units that have already passed: five years and ten months are "5 years". */
 export function skyElapsed(days: number, locale: SkyLocale) {
   const { age } = words[locale];

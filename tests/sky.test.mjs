@@ -4,8 +4,16 @@ import test from "node:test";
 import { SKY_FORMATS } from "../lib/sky-export.ts";
 import { SKY_FONT_FACES } from "../lib/sky-fonts.ts";
 import { SKY_INKS } from "../lib/sky-draw.ts";
-import { boxesOverlap, layoutLanguages, layoutSky, starSize } from "../lib/sky-layout.ts";
-import { skyCount, skyDate, skyElapsed, skyWords } from "../lib/sky-text.ts";
+import {
+  SKY_HUES,
+  boxesOverlap,
+  clearOfStar,
+  layoutLanguages,
+  layoutSky,
+  magnitudeScale,
+  starSize,
+} from "../lib/sky-layout.ts";
+import { skyCount, skyDate, skyElapsed, skyMagnitude, skyWords } from "../lib/sky-text.ts";
 import { escapeXml, renderSky } from "../lib/sky.ts";
 import { READ_AT, featuredSkies, findAll, inventedSky, parseXml } from "./sky-fixtures.mjs";
 
@@ -55,7 +63,7 @@ test("stays well formed, self-contained and under 150 KB at every size", () => {
           assert.equal(root.attrs.viewBox, `0 0 ${size.width} ${size.height}`);
           assert.equal(findAll(root, ({ tag }) => ["script", "foreignObject", "image", "use"].includes(tag)).length, 0);
           for (const { attrs } of findAll(root, ({ attrs }) => "href" in attrs)) {
-            assert.match(attrs.href, /^(?:https:\/\/github\.com\/[\w-]+\/[\w.%-]+|#sky-year-\d+)$/);
+            assert.match(attrs.href, /^(?:https:\/\/github\.com\/[\w-]+\/[\w.%-]+|#sky-date-\d+)$/);
           }
           const style = findAll(root, ({ tag }) => tag === "style")[0].text;
           for (const [, address] of style.matchAll(/url\(([^)]+)\)/g)) assert.match(address, /^data:font\/woff2;base64,/);
@@ -100,9 +108,98 @@ test("never lets names, ring labels or language names touch each other", () => {
   }
 });
 
+test("never covers a star with a name, an age or a language", () => {
+  for (const sky of skies) {
+    for (const chart of CHARTS) {
+      const drawn = layout(sky, chart);
+      const words = [
+        ...drawn.labels.map((box) => ({ box, what: box.text })),
+        ...drawn.rings.map((ring) => ({ box: ring.label, what: `ring ${ring.days}` })),
+        ...drawn.regionNames.map((box) => ({ box, what: box.text })),
+      ];
+      for (const { box, what } of words) {
+        for (const star of drawn.stars) {
+          assert.ok(clearOfStar(box, star) > 0, `${label(sky)}, ${chart.name}: ${what} covers ${star.repository.name}`);
+        }
+      }
+    }
+  }
+});
+
+test("ties a name that stands away from its star to that star, and to no other", () => {
+  let away = 0;
+  for (const sky of skies) {
+    for (const chart of CHARTS) {
+      const drawn = layout(sky, chart);
+      for (const { star, leader, text } of drawn.labels) {
+        const covered = drawn.stars.some((other) => other.repository.stars > star.repository.stars
+          && Math.hypot(other.x - star.x, other.y - star.y) < other.size);
+        assert.equal(covered, false, `${label(sky)}, ${chart.name}: ${text} is under another star`);
+        if (!leader) continue;
+        away += 1;
+        const ahead = Math.hypot(leader.to.x - star.x, leader.to.y - star.y);
+        const start = Math.hypot(leader.from.x - star.x, leader.from.y - star.y);
+        assert.ok(start < ahead && start < star.size * 2 + 12, `${text}: the line starts far from its star`);
+        for (const other of drawn.labels) {
+          if (other.star === star) continue;
+          for (let step = 0; step <= 20; step += 1) {
+            const x = leader.from.x + ((leader.to.x - leader.from.x) * step) / 20;
+            const y = leader.from.y + ((leader.to.y - leader.from.y) * step) / 20;
+            const inside = x > other.x && x < other.x + other.width && y > other.y && y < other.y + other.height;
+            assert.equal(inside, false, `${label(sky)}, ${chart.name}: the line of ${text} crosses ${other.text}`);
+          }
+        }
+      }
+    }
+  }
+  assert.ok(away > 0);
+});
+
+test("keeps the top of the turn free for the scale of ages", () => {
+  for (const sky of skies.filter(({ repositories }) => repositories.length)) {
+    for (const chart of CHARTS) {
+      const { stars, opening, rings, labels } = layout(sky, chart);
+      assert.ok(opening > 0);
+      for (const { angle } of stars) assert.ok(angle > opening && angle < Math.PI * 2 - opening);
+      // The invented 300 fill the middle of a phone chart on purpose.
+      const least = sky.login === "invented" && sky.repositories.length === 300 ? 1 : 2;
+      if (sky.repositories.length > 1) {
+        assert.ok(rings.length >= least, `${label(sky)}, ${chart.name}: ${rings.length} ages`);
+      }
+      for (const { label: box } of rings) assert.ok(Math.abs(box.x + box.width / 2 - 600) < 1e-9);
+      for (const { x, y, width, text } of labels) {
+        const crosses = y < 600 && x < 600 && x + width > 600;
+        assert.equal(crosses, false, `${label(sky)}, ${chart.name}: ${text} stands in the opening`);
+      }
+    }
+  }
+});
+
+test("prints the months of a year that takes a third of the chart, and of no other", () => {
+  const repository = (name, createdAt) => ({ ...inventedSky(1).repositories[0], name, createdAt, pushedAt: createdAt });
+  const sky = {
+    ...inventedSky(0),
+    total: 6,
+    repositories: [
+      repository("a", "2020-03-01T00:00:00.000Z"),
+      repository("b", "2024-02-01T00:00:00.000Z"),
+      repository("c", "2024-02-09T00:00:00.000Z"),
+      repository("d", "2024-07-01T00:00:00.000Z"),
+      repository("e", "2024-11-01T00:00:00.000Z"),
+      repository("f", "2025-01-01T00:00:00.000Z"),
+    ],
+  };
+  assert.deepEqual(layout(sky, CHARTS[0]).months.map(({ month }) => month), [1, 6, 10]);
+  // The year stands where it begins, in place of its first month.
+  const printed = findAll(parseXml(renderSky(sky, { locale: "en" }).trimEnd()), ({ tag }) => tag === "textPath")
+    .map(({ text }) => text);
+  assert.deepEqual(printed, ["2020", "2024", "2025", "Jul", "Nov"]);
+  assert.deepEqual(layout(featuredSkies.find(({ login }) => login === "sindresorhus"), CHARTS[0]).months, []);
+});
+
 test("reads around the chart as creation order and outward as time since the last push", () => {
   for (const sky of skies.filter(({ repositories }) => repositories.length)) {
-    const { stars, center, radius, horizon, years } = layout(sky, CHARTS[0]);
+    const { stars, center, radius, horizon, years, opening } = layout(sky, CHARTS[0]);
     stars.forEach((star, index) => {
       const before = stars[index - 1];
       if (before) {
@@ -119,14 +216,14 @@ test("reads around the chart as creation order and outward as time since the las
 
     // No repository can have been pushed before it existed.
     const limit = (angle) => {
-      const step = (angle / (Math.PI * 2)) * (horizon.length - 1);
+      const step = ((angle - opening) / (Math.PI * 2 - opening * 2)) * (horizon.length - 1);
       const near = [Math.floor(step), Math.ceil(step)].map((at) =>
         Math.hypot(horizon[at].x - center.x, horizon[at].y - center.y));
       return Math.max(...near);
     };
     for (const star of stars) assert.ok(star.distance <= limit(star.angle) + 3, `${label(sky)}: ${star.repository.name}`);
-    assert.equal(years[0].from, 0);
-    assert.ok(Math.abs(years.at(-1).to - Math.PI * 2) < 1e-9);
+    assert.equal(years[0].from, opening);
+    assert.ok(Math.abs(years.at(-1).to - (Math.PI * 2 - opening)) < 1e-9);
     assert.deepEqual(years.map(({ year }) => year), [...new Set(years.map(({ year }) => year))]);
   }
 });
@@ -155,6 +252,52 @@ test("makes a brighter star larger, at every density", () => {
   for (const count of [3, 30, 90, 300]) {
     const sizes = [0, 1, 10, 100, 1000, 10_000, 100_000].map((stars) => starSize(stars, 1, count));
     sizes.forEach((size, index) => assert.ok(index === 0 || size > sizes[index - 1]));
+  }
+});
+
+test("ends the magnitude scale one step above the brightest star", () => {
+  const scale = (stars) => magnitudeScale([{ ...inventedSky(1).repositories[0], stars }]).map(skyMagnitude);
+  assert.deepEqual(scale(0), ["0"]);
+  assert.deepEqual(scale(2), ["0", "10"]);
+  assert.deepEqual(scale(10), ["0", "10"]);
+  assert.deepEqual(scale(6279), ["0", "10", "100", "1k", "10k"]);
+  assert.deepEqual(scale(400_000), ["0", "10", "100", "1k", "10k", "100k"]);
+});
+
+test("keeps the hues apart, also for people who confuse red and green", () => {
+  // Machado, Oliveira and Fernandes (2009), severity 1, then distance in OKLab times 100.
+  const vision = {
+    full: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+    deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
+  };
+  const times = (matrix, vector) => matrix.map((row) => row.reduce((sum, value, index) => sum + value * vector[index], 0));
+  const lab = (hex, matrix) => {
+    const linear = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255)
+      .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+    const seen = times(matrix, linear).map((value) => Math.min(1, Math.max(0, value)));
+    const cones = times([
+      [0.4122214708, 0.5363325363, 0.0514459929],
+      [0.2119034982, 0.6806995451, 0.1073969566],
+      [0.0883024619, 0.2817188376, 0.6299787005],
+    ], seen).map(Math.cbrt);
+    return times([
+      [0.2104542553, 0.793617785, -0.0040720468],
+      [1.9779984951, -2.428592205, 0.4505937099],
+      [0.0259040371, 0.7827717662, -0.808675766],
+    ], cones);
+  };
+  for (const [theme, { hues }] of Object.entries(SKY_INKS)) {
+    const names = [...SKY_HUES, "plain"];
+    for (const [kind, matrix] of Object.entries(vision)) {
+      names.forEach((first, index) => {
+        for (const second of names.slice(index + 1)) {
+          const [one, other] = [lab(hues[first], matrix), lab(hues[second], matrix)];
+          const distance = Math.hypot(...one.map((value, axis) => value - other[axis])) * 100;
+          assert.ok(distance >= (kind === "full" ? 15 : 9), `${theme}, ${kind}: ${first} and ${second} are ${distance.toFixed(1)} apart`);
+        }
+      });
+    }
   }
 });
 
