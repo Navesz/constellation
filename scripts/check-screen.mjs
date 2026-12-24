@@ -275,6 +275,8 @@ try {
       assert.equal(seen.filters, 0);
       assert.doesNotMatch(seen.text, /did not answer|unavailable|partial|não respond|indisponível|parcial/i);
       assert.match(seen.text, locale === "en" ? /not read on this site/ : /não lidas neste site/);
+      const memory = await page.run(() => document.querySelector(".history-panel .history-empty").textContent);
+      assert.match(memory, locale === "en" ? /cannot read the badges/ : /não consegue ler os selos/);
       await speaks(page, locale);
     });
   }

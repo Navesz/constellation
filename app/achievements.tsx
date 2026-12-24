@@ -47,7 +47,11 @@ function barState(achievement: AchievementProgress, { bar }: Words["achievements
   if (badgeTrailsCount(achievement)) {
     return { label: bar.trails(achievement.tier + 1, achievement.tier), width: 100 };
   }
-  return { label: achievement.unlocked ? bar.complete : bar.reachedWithoutBadge, width: 100 };
+  if (achievement.unlocked) return { label: bar.complete, width: 100 };
+  return {
+    label: achievement.badgeStatus === "unavailable" ? bar.reachedBadgeUnknown : bar.reachedWithoutBadge,
+    width: 100,
+  };
 }
 
 function ProgressBar({ achievement }: { achievement: AchievementProgress }) {

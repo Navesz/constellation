@@ -207,7 +207,10 @@ export function achievementMilestoneLabel(achievement: AchievementFacts, locale:
   }
   if (achievement.nextThreshold) return milestone.next(achievement.nextThreshold);
   if (achievement.catalogStatus === "discovered") return milestone.unpublished;
-  if (achievement.badgeStatus === "unavailable") return milestone.waiting;
+  if (achievement.badgeStatus === "unavailable") {
+    // A measured count waits for nothing: without a next milestone it is past them all.
+    return achievement.measurementKind === "measured" ? milestone.passed : milestone.waiting;
+  }
   return achievement.unlocked ? milestone.complete : milestone.none;
 }
 

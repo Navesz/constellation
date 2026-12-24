@@ -149,6 +149,14 @@ test("labels badge-derived counts as confirmed minimums", () => {
   assert.equal(pullShark.confidenceLabel, "mínimo confirmado pelo selo");
 });
 
+test("does not say that a measured count waits for its source", () => {
+  const read = (topRepositoryStars) => buildAchievementProgress([], { topRepositoryStars }, { achievementScanAvailable: false });
+  const milestoneOf = (progress, slug) => achievementMilestoneLabel(progress.find((item) => item.slug === slug));
+  assert.equal(milestoneOf(read(5_000), "starstruck"), "Além do último marco conhecido");
+  assert.equal(milestoneOf(read(40), "starstruck"), "Próximo: 128");
+  assert.equal(milestoneOf(read(40), "quickdraw"), "Aguardando fonte");
+});
+
 test("keeps public repository stars as a measured signal", () => {
   const progress = buildAchievementProgress([], {
     mergedPullRequests: 0,

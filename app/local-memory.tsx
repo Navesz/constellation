@@ -11,6 +11,7 @@ import {
   type AuditTimelineEntry,
   type RecentAuditProfile,
 } from "@/lib/audit-history";
+import { badgesOutOfReach } from "@/lib/github-audit";
 import { formatChange, formatCount, formatMoment } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/locale";
 import type { Say, Words } from "@/lib/i18n/words";
@@ -127,9 +128,10 @@ function WhatChanged({ audit, memory }: { audit: AuditResponse; memory: LocalPro
     );
   }
   if (!memory.previous) {
+    const unkept = badgesOutOfReach(audit) ? text.outOfReach : text.partial;
     return (
       <p className="history-empty">
-        {!memory.recordingEnabled ? text.paused : memory.recorded ? text.baseline : text.partial}
+        {!memory.recordingEnabled ? text.paused : memory.recorded ? text.baseline : unkept}
       </p>
     );
   }
@@ -351,7 +353,7 @@ function ProgressHistory({ audit, memory, status, readings, profiles, actions }:
       {!memory.recordingEnabled ? (
         <p className="history-note">{text.pausedNote}</p>
       ) : !memory.recorded && memory.previous && !memory.cleared ? (
-        <p className="history-note">{text.partialNote}</p>
+        <p className="history-note">{badgesOutOfReach(audit) ? text.outOfReach : text.partialNote}</p>
       ) : null}
 
       {memory.storageAvailable ? (
