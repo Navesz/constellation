@@ -83,11 +83,13 @@ function useWidth() {
 function Reticle({ layout, star, theme }: { layout: SkyLayout; star: SkyStar; theme: SkyTheme }) {
   const ink = SKY_INKS[theme];
   const { center, rim, type, labels } = layout;
-  const start = polar(center, star.angle, starReach(star.size, star.repository.stars) + star.distance + 6);
-  const end = polar(center, star.angle, rim);
-  const halo = Math.max(9, starReach(star.size, star.repository.stars) + 5);
-  const fontSize = Math.max(13, 16 * type);
+  const reach = starReach(star.size, star.repository.stars);
   const named = labels.some((label) => label.star.order === star.order);
+  // A printed name starts 5 units from its star, so the circle stays inside that gap.
+  const halo = named ? reach + 2.4 * layout.glyph : Math.max(9, reach + 5);
+  const start = polar(center, star.angle, star.distance + halo);
+  const end = polar(center, star.angle, rim);
+  const fontSize = Math.max(13, 16 * type);
   const width = measureText(star.repository.name, fontSize, 500);
   const before = star.x + halo + 6 + width > center.x + layout.radius;
 

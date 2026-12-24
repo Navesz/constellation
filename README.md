@@ -15,8 +15,17 @@ combina dados da API pública com as conquistas visíveis no perfil para mostrar
 - repositório autoral com mais estrelas em todo o perfil, mesmo quando existem mais de 100 projetos;
 - o marco mais próximo, calculado só com valores medidos ou mínimos confirmados pelo selo.
 
-O mapa pode ser filtrado por conquistas visíveis, sinais com próximo marco
-mensurável ou estados sem contador público. Os filtros se sobrepõem de propósito
+A primeira tela desenha o mapa do céu do perfil: cada repositório público próprio
+é uma estrela. O ângulo segue a ordem de criação, em sentido horário; a distância do
+centro mede o tempo desde o último push, em escala logarítmica; o tamanho segue as
+estrelas no GitHub; a cor é a linguagem principal; e as linhas ligam repositórios
+próximos da mesma linguagem. Repositórios arquivados aparecem vazados e forks não
+entram. Acima de 300 repositórios, o mapa mostra os 300 com mais estrelas e diz de
+quantos. Os mesmos dados estão em uma tabela logo abaixo, e o mapa pode ser baixado
+em SVG ou PNG, nas folhas noite e papel.
+
+A lista de conquistas pode ser filtrada por selos visíveis, sinais com próximo
+marco mensurável ou estados sem contador público. Os filtros se sobrepõem de propósito
 e nunca alteram a classificação de confiança da auditoria.
 
 A navegação por teclado oferece um salto direto sobre o menu tanto no observatório
@@ -222,6 +231,33 @@ npm run dev
 
 Acesse `http://localhost:3000` ou abra diretamente um perfil com
 `http://localhost:3000/?login=octocat`.
+
+O mesmo desenho sai pelo terminal, sem abrir o site:
+
+```bash
+npm run sky -- octocat ceu.svg --lang pt-BR
+```
+
+`--wide` faz a versão larga para um README, `--paper` a folha clara e `--still` um
+desenho sem animação. `GITHUB_TOKEN` é opcional e só aumenta a cota por hora.
+
+## Site estático
+
+```bash
+npm run build:pages
+node scripts/check-pages.mjs .pages/out
+```
+
+O primeiro comando exporta para `.pages/out` uma cópia que funciona sem servidor em
+`/constellation/`, ao lado da versão com API. Nela o navegador de quem visita consulta
+`api.github.com` diretamente, com a cota anônima da própria rede. O GitHub só mostra os
+selos na página do perfil, que um site estático não consegue ler: os perfis de exemplo
+usam a leitura gravada em `public/featured`, com a data, e qualquer outro perfil mostra
+os selos como indisponíveis. `npm run featured` refaz essas leituras. O segundo comando
+recusa a cópia se houver um endereço quebrado ou algo da máquina que a gerou.
+
+O workflow `Constellation Pages` monta e confere essa cópia em cada pull request e a
+publica a partir da `main`, também uma vez por dia.
 
 ## Verificação
 
