@@ -12,17 +12,20 @@ export class GitHubRequestError extends Error {
   reason: GitHubFailureReason;
   status: number | null;
   retryAt: string | null;
+  /** Says more than the reason alone when the cause is known. */
+  detail: string | null;
 
   constructor(
     reason: GitHubFailureReason,
     status: number | null = null,
-    options?: ErrorOptions & { retryAt?: string | null },
+    options?: ErrorOptions & { retryAt?: string | null; detail?: string },
   ) {
     super(`GITHUB_${reason.toUpperCase().replace("-", "_")}`, options);
     this.name = "GitHubRequestError";
     this.reason = reason;
     this.status = status;
     this.retryAt = options?.retryAt ?? null;
+    this.detail = options?.detail ?? null;
   }
 }
 
@@ -96,7 +99,8 @@ export function githubFailureDiagnostic(error: unknown) {
     network: "falha de rede ao consultar o GitHub",
   };
 
-  const diagnostic = { reason, message: messages[reason] };
+  const detail = error instanceof GitHubRequestError ? error.detail : null;
+  const diagnostic = { reason, message: detail ?? messages[reason] };
   return error instanceof GitHubRequestError && error.retryAt
     ? { ...diagnostic, retryAt: error.retryAt }
     : diagnostic;
