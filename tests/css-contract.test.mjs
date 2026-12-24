@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { SKY_INKS } from "../lib/sky-draw.ts";
 
-const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8")
+const read = (name) => readFileSync(new URL(`../app/${name}`, import.meta.url), "utf8")
   .replaceAll("\r\n", "\n");
+const css = read("globals.css");
+const skyCss = read("sky.css");
+const allCss = `${css}\n${skyCss}`;
 
 function ruleBody(selector) {
   const start = css.indexOf(`\n${selector} {\n`);
@@ -31,11 +35,11 @@ function contrastRatio(first, second) {
 
 test("defines every application-owned CSS custom property before using it", () => {
   const defined = new Set(
-    [...css.matchAll(/--([a-z0-9-]+)\s*:/g)].map((match) => match[1]),
+    [...allCss.matchAll(/--([a-z0-9-]+)\s*:/g)].map((match) => match[1]),
   );
   const external = new Set(["font-geist-sans", "font-geist-mono"]);
   const used = new Set(
-    [...css.matchAll(/var\(--([a-z0-9-]+)/g)].map((match) => match[1]),
+    [...allCss.matchAll(/var\(--([a-z0-9-]+)/g)].map((match) => match[1]),
   );
   const missing = [...used].filter((name) => !defined.has(name) && !external.has(name)).sort();
 
@@ -87,7 +91,7 @@ test("never sets text below 12 CSS pixels", () => {
   const labelSize = rootToken("label-size");
   assert.ok(Number.parseFloat(labelSize) * 16 >= 12);
 
-  const sizes = [...css.matchAll(/font-size:\s*([^;]+);/g)].map((match) => match[1]);
+  const sizes = [...allCss.matchAll(/font-size:\s*([^;]+);/g)].map((match) => match[1]);
   assert.ok(sizes.length > 100);
   for (const size of sizes) {
     // 0 hides a label whose icon stays visible; em follows a parent checked here.
@@ -105,4 +109,49 @@ test("lets the profile name and bio shrink instead of overlapping the numbers", 
   assert.match(ruleBody(".identity h2"), /overflow-wrap:\s*anywhere/);
   assert.match(ruleBody(".profile-bio"), /overflow-wrap:\s*anywhere/);
   assert.match(ruleBody(".profile-actions"), /grid-column:\s*1 \/ -1/);
+});
+
+test("keeps the words of the first screen at AA contrast on both sheets", () => {
+  const blocks = {
+    night: skyCss.slice(skyCss.indexOf("\n.sky {\n"), skyCss.indexOf("\n}", skyCss.indexOf("\n.sky {\n"))),
+    paper: skyCss.slice(
+      skyCss.indexOf('\n.sky[data-theme="paper"] {\n'),
+      skyCss.indexOf("\n}", skyCss.indexOf('\n.sky[data-theme="paper"] {\n')),
+    ),
+  };
+  for (const [theme, block] of Object.entries(blocks)) {
+    const token = (name) => block.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))[1];
+    // The page and the drawing must be the same sheet.
+    assert.equal(token("sheet"), SKY_INKS[theme].sheet);
+    assert.equal(token("field"), SKY_INKS[theme].field);
+    for (const [text, surface] of [
+      ["chart-ink", "sheet"], ["chart-ink", "field"],
+      ["chart-soft", "sheet"], ["chart-soft", "field"],
+      ["mark-text", "sheet"],
+    ]) {
+      const ratio = contrastRatio(token(text), token(surface));
+      assert.ok(ratio >= 4.5, `${theme}: --${text} on --${surface} is ${ratio.toFixed(2)}:1`);
+    }
+  }
+});
+
+test("draws stars and lines that stand out from the field on both sheets", () => {
+  for (const [theme, ink] of Object.entries(SKY_INKS)) {
+    for (const [hue, color] of Object.entries(ink.hues)) {
+      const ratio = contrastRatio(color, ink.field);
+      assert.ok(ratio >= 3, `${theme}: ${hue} is ${ratio.toFixed(2)}:1`);
+    }
+    for (const surface of [ink.field, ink.fieldEdge, ink.sheet]) {
+      assert.ok(contrastRatio(ink.ink, surface) >= 7);
+      assert.ok(contrastRatio(ink.soft, surface) >= 4.5);
+    }
+  }
+});
+
+test("moves the stars only for people who accept motion", () => {
+  const start = skyCss.indexOf("@media (prefers-reduced-motion: no-preference)");
+  const end = skyCss.indexOf("\n}\n", start);
+  assert.ok(start > 0);
+  assert.match(skyCss.slice(start, end), /\.is-entering \.sky-star/);
+  assert.doesNotMatch(skyCss.slice(0, start) + skyCss.slice(end), /animation:/);
 });

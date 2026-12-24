@@ -61,7 +61,7 @@ import {
   buildAuditShareUrl,
   serializeAuditDataExport,
 } from "@/lib/audit-export";
-import { auditApiFailureMessage, readAuditApiResponse } from "@/lib/audit-contract";
+import { auditApiFailureMessage } from "@/lib/audit-contract";
 import {
   auditRefreshTokenForLogin,
   buildAuditRequestUrl,
@@ -78,8 +78,12 @@ import {
   type AuditShareResult,
 } from "@/lib/audit-sharing";
 import { downloadTextFile } from "@/lib/browser-download";
+import { DEPLOYMENT_KIND } from "@/lib/deployment";
+import { DEFAULT_LOGIN } from "@/lib/featured";
+import { isPartialAudit } from "@/lib/github-audit";
 import { githubAchievementDetailUrl, normalizeGitHubLogin } from "@/lib/github-profile";
 import { comparisonFocusTarget } from "@/lib/comparison-focus";
+import { readAudit } from "@/lib/profile-reading";
 import {
   buildProfileComparisonPath,
   compareProfiles,
@@ -87,8 +91,9 @@ import {
   profileComparisonCsvFilename,
   serializeProfileComparisonCsv,
 } from "@/lib/profile-comparison";
+import { sitePath } from "@/lib/site";
+import { SkySection, SkyShell } from "./sky-section";
 
-const DEFAULT_LOGIN = "Navesz";
 const MAX_HISTORY_BACKUP_BYTES = 512 * 1024;
 
 const achievementGlyphs: Record<string, string> = {
@@ -186,7 +191,7 @@ function RecentOrbits({
             <li key={profile.login.toLowerCase()}>
               <a
                 className={isCurrent ? "is-current" : undefined}
-                href={`/?login=${encodeURIComponent(profile.login)}`}
+                href={sitePath(`/?login=${encodeURIComponent(profile.login)}`)}
                 aria-current={isCurrent ? "page" : undefined}
               >
                 <span className="recent-orbit-identity">
@@ -798,7 +803,7 @@ function ProfileComparisonPanel({
         ))}
       </div>
 
-      {secondary.warnings.length ? (
+      {isPartialAudit(secondary) ? (
         <p className="comparison-warning" role="status">
           A segunda auditoria está parcial; sinais indisponíveis aparecem como travessão e não entram no delta.
         </p>
@@ -888,6 +893,70 @@ function ProfileComparisonPanel({
   );
 }
 
+function SiteNav() {
+  return (
+    <nav className="site-nav" aria-label="Navegação principal">
+      <a className="brand" href="#top" aria-label="Constellation, início">
+        <span className="brand-mark" aria-hidden="true">✦</span>
+        <span>Constellation</span>
+      </a>
+      <div className="nav-actions">
+        <Link className="nav-link" href="/docs">Guia da API</Link>
+        <a
+          className="nav-link nav-link-external"
+          href="https://github.com/Navesz/constellation"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Projeto aberto <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </nav>
+  );
+}
+
+function SearchForm({ login = "", busy = false, error = "", recentProfiles = [], onSubmit }: {
+  login?: string;
+  busy?: boolean;
+  error?: string;
+  recentProfiles?: RecentAuditProfile[];
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  return (
+    <form className="search" action={sitePath("/")} onSubmit={onSubmit}>
+      <label htmlFor="github-login">Usuário do GitHub</label>
+      <div className="search-row">
+        <span aria-hidden="true">@</span>
+        <input
+          id="github-login"
+          name="login"
+          defaultValue={login}
+          placeholder="octocat"
+          maxLength={40}
+          list="recent-github-profiles"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "github-login-note github-login-error" : "github-login-note"}
+        />
+        <button type="submit" disabled={busy}>{busy ? "Lendo…" : "Mapear"}</button>
+      </div>
+      <datalist id="recent-github-profiles">
+        {recentProfiles.map((profile) => (
+          <option
+            key={profile.login.toLowerCase()}
+            value={profile.login}
+            label={`${profile.observationCount} ${profile.observationCount === 1 ? "leitura local" : "leituras locais"}`}
+          />
+        ))}
+      </datalist>
+      {error ? <p className="search-error" id="github-login-error" role="alert">{error}</p> : null}
+      <p id="github-login-note">Somente dados públicos. Nenhum token é enviado pelo navegador.</p>
+    </form>
+  );
+}
+
 function Observatory() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -921,6 +990,7 @@ function Observatory() {
   const auditResultHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const auditErrorRef = useRef<HTMLElement | null>(null);
   const pendingAuditFocusLoginRef = useRef<string | null>(null);
+  const pendingSkyFocusLoginRef = useRef<string | null>(null);
   const comparisonResultHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const comparisonErrorRef = useRef<HTMLElement | null>(null);
   const pendingComparisonFocusLoginRef = useRef<string | null>(null);
@@ -941,13 +1011,10 @@ function Observatory() {
       }
 
       try {
-        const response = await fetch(buildAuditRequestUrl(routeLogin, refreshToken), {
+        const payload = await readAudit(routeLogin, "Não foi possível analisar esse perfil.", {
+          refresh: refreshToken,
           signal: controller.signal,
         });
-        const payload = await readAuditApiResponse(
-          response,
-          "Não foi possível analisar esse perfil.",
-        );
         if (controller.signal.aborted) return;
 
         const currentSnapshot = createAuditSnapshot(payload);
@@ -1034,12 +1101,10 @@ function Observatory() {
 
     async function loadComparison() {
       try {
-        const response = await fetch(buildAuditRequestUrl(activeComparisonLogin, comparisonRefreshToken), {
-          signal: controller.signal,
-        });
-        const payload = await readAuditApiResponse(
-          response,
+        const payload = await readAudit(
+          activeComparisonLogin,
           "Não foi possível analisar o segundo perfil.",
+          { refresh: comparisonRefreshToken, signal: controller.signal },
         );
         if (controller.signal.aborted) return;
 
@@ -1165,7 +1230,7 @@ function Observatory() {
 
     setSearchError("");
     setShareState({ routeKey: shareRouteKey, status: "idle" });
-    pendingAuditFocusLoginRef.current = requestedLogin;
+    pendingSkyFocusLoginRef.current = requestedLogin;
 
     if (requestedLogin.toLowerCase() === routeLogin.toLowerCase()) {
       requestAuditRefresh();
@@ -1265,7 +1330,7 @@ function Observatory() {
 
   function buildShareUrl(comparison?: string | null) {
     return new URL(buildAuditShareUrl(
-      window.location.origin,
+      `${window.location.origin}${sitePath("/")}`,
       audit?.profile.login ?? routeLogin,
       comparison,
     ));
@@ -1527,71 +1592,22 @@ function Observatory() {
   return (
     <main>
       <a className="skip-link" href="#main-content">Pular para o conteúdo principal</a>
-      <div className="ambient ambient-one" />
-      <div className="ambient ambient-two" />
-
-      <nav className="site-nav" aria-label="Navegação principal">
-        <a className="brand" href="#top" aria-label="Constellation, início">
-          <span className="brand-mark" aria-hidden="true">✦</span>
-          <span>Constellation</span>
-        </a>
-        <div className="nav-actions">
-          <Link className="nav-link" href="/docs">Guia da API</Link>
-          <a
-            className="nav-link nav-link-external"
-            href="https://github.com/Navesz/constellation"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Projeto aberto <span aria-hidden="true">↗</span>
-          </a>
-        </div>
-      </nav>
-
-      <section className="hero" id="top">
-        <div className="hero-copy">
-          <p className="kicker"><span /> observatório de perfil</p>
-          <h1 id="main-content" tabIndex={-1}>Transforme sinais do GitHub em uma rota clara.</h1>
-          <p className="hero-lede">
-            Uma leitura honesta das suas conquistas, marcos e repositórios — sem contas falsas,
-            estrelas combinadas ou atividade vazia.
-          </p>
-        </div>
-
-        <form className="search" onSubmit={submit}>
-          <label htmlFor="github-login">Usuário do GitHub</label>
-          <div className="search-row">
-            <span aria-hidden="true">@</span>
-            <input
-              key={routeLogin}
-              id="github-login"
-              name="login"
-              defaultValue={routeLogin}
-              placeholder="octocat"
-              maxLength={40}
-              list="recent-github-profiles"
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={Boolean(searchError)}
-              aria-describedby={searchError ? "github-login-note github-login-error" : "github-login-note"}
-            />
-            <button type="submit" disabled={showLoading}>
-              {showLoading ? "Mapeando…" : "Mapear perfil"}
-            </button>
-          </div>
-          <datalist id="recent-github-profiles">
-            {recentProfiles.map((profile) => (
-              <option
-                key={profile.login.toLowerCase()}
-                value={profile.login}
-                label={`${profile.observationCount} ${profile.observationCount === 1 ? "leitura local" : "leituras locais"}`}
-              />
-            ))}
-          </datalist>
-          <p id="github-login-note">Somente dados públicos. Nenhum token é enviado pelo navegador.</p>
-          {searchError ? <p className="search-error" id="github-login-error" role="alert">{searchError}</p> : null}
-        </form>
-      </section>
+      <SkySection
+        login={routeLogin}
+        request={auditRefreshTokenForLogin(refreshRequest, routeLogin)}
+        pendingFocusRef={pendingSkyFocusLoginRef}
+        nav={<SiteNav />}
+        search={(
+          <SearchForm
+            key={routeLogin}
+            login={routeLogin}
+            busy={showLoading}
+            error={searchError}
+            recentProfiles={recentProfiles}
+            onSubmit={submit}
+          />
+        )}
+      />
 
       <RecentOrbits profiles={recentProfiles} currentLogin={routeLogin} />
 
@@ -1623,10 +1639,14 @@ function Observatory() {
       {audit && auditIsCurrent ? (
         <div className="dashboard">
           {audit.warnings.length ? (
-            <section className="data-warning" role="status" aria-label="Auditoria com dados parciais">
+            <section className="data-warning" role="status" aria-label={isPartialAudit(audit) ? "Auditoria com dados parciais" : "Observação sobre as datas"}>
               <div>
-                <span className="eyebrow">leitura resiliente</span>
-                <strong>O perfil continua disponível, mas algumas fontes não responderam.</strong>
+                <span className="eyebrow">{isPartialAudit(audit) ? "leitura resiliente" : "datas desta leitura"}</span>
+                <strong>
+                  {isPartialAudit(audit)
+                    ? "O perfil continua disponível, mas algumas fontes não responderam."
+                    : "Nem todos os números são do mesmo momento."}
+                </strong>
               </div>
               <ul>
                 {audit.warnings.map((warning) => <li key={warning}>{warning}</li>)}
@@ -1716,14 +1736,16 @@ function Observatory() {
                   >
                     JSON
                   </button>
-                  <a
-                    href={buildAuditRequestUrl(audit.profile.login)}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="Abrir JSON da API em outra aba"
-                  >
-                    API <span aria-hidden="true">↗</span>
-                  </a>
+                  {DEPLOYMENT_KIND === "server" ? (
+                    <a
+                      href={buildAuditRequestUrl(audit.profile.login)}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label="Abrir JSON da API em outra aba"
+                    >
+                      API <span aria-hidden="true">↗</span>
+                    </a>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -1968,7 +1990,7 @@ function Observatory() {
                 new Date(audit.generatedAt),
               )}
             </time>.
-            {audit.warnings.length ? <span> · auditoria parcial</span> : null}
+            {isPartialAudit(audit) ? <span> · auditoria parcial</span> : null}
           </p>
         </div>
       ) : null}
@@ -1981,22 +2003,12 @@ function Observatory() {
   );
 }
 
+/** The same first screen, drawn before the address of the page is known. */
 function PageFallback() {
   return (
     <main>
       <a className="skip-link" href="#main-content">Pular para o conteúdo principal</a>
-      <nav className="site-nav">
-        <span className="brand"><span className="brand-mark">✦</span> Constellation</span>
-      </nav>
-      <section
-        className="loading-grid page-fallback"
-        id="main-content"
-        tabIndex={-1}
-        aria-label="Preparando observatório"
-        aria-live="polite"
-      >
-        <div /><div /><div /><div />
-      </section>
+      <SkyShell nav={<SiteNav />} search={<SearchForm />} />
     </main>
   );
 }

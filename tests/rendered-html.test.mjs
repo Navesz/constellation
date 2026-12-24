@@ -63,12 +63,14 @@ test("server-renders the finished Constellation experience", async () => {
 
   const html = await response.text();
   assert.match(html, /<title>Constellation — GitHub Profile Observatory<\/title>/i);
-  assert.match(html, /Transforme sinais do GitHub em uma rota clara\./);
-  assert.match(html, /observatório de perfil/);
+  assert.match(html, /Cada repositório, uma estrela\./);
+  assert.match(html, /O mapa do céu de qualquer perfil do GitHub/);
+  assert.match(html, /<form class="search" action="\/"/);
+  assert.match(html, /href="\/\?login=torvalds"/);
   assert.match(html, /Somente dados públicos/);
   assert.match(html, /href="\/docs"[^>]*>Guia da API/);
   assert.match(html, /class="skip-link" href="#main-content">Pular para o conteúdo principal/);
-  assert.match(html, /<h1 id="main-content" tabindex="-1">Transforme sinais/);
+  assert.match(html, /<h1 id="main-content" tabindex="-1">Cada repositório/);
   assert.match(html, /\/og\.png/);
   // :root derives --mono from the font variables, so <html> itself must carry them.
   assert.match(html, /<html lang="pt-BR" class="[^"]+ [^"]+">/);
