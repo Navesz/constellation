@@ -98,9 +98,9 @@ test("spreads a crowded chart out until its stars can be told apart", () => {
     const hidden = stars.filter((star) => stars.some((other) => other !== star
       && Math.hypot(other.x - star.x, other.y - star.y) < Math.max(other.size, star.size)));
     assert.ok(hidden.length < stars.length * 0.2, `${chart.name}: ${hidden.length} stars lie on another`);
-    assert.ok(labels.length >= 3, `${chart.name}: only ${labels.length} names`);
+    assert.ok(labels.length >= 4, `${chart.name}: only ${labels.length} names`);
     // What was pushed in the last hours stands around the centre, not on its mark.
-    assert.ok(Math.min(...stars.map(({ distance }) => distance)) > 13 * glyph);
+    assert.ok(Math.min(...stars.map(({ distance }) => distance)) > radius * 0.16);
   }
   // A chart with room keeps the plain scale and the full size of its stars.
   const { disc, glyph, hole, radius } = layout(inventedSky(57), CHARTS[0]);

@@ -31,6 +31,7 @@ export function busySky(count = 300) {
   const end = Date.parse(READ_AT);
   sky.repositories.forEach((repository, index) => {
     const spread = ((index * 7919) % 997) / 997;
+    repository.name = `library-${index}`;
     repository.stars = Math.floor(10 ** (3 + spread * 2.4));
     repository.archived = index % 5 === 0;
     if (index % 11 < 5) {
