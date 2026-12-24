@@ -1,5 +1,25 @@
+import { BASE_PATH } from "./deployment.ts";
+
 export const PUBLIC_SITE_URL =
   "https://constellation-profile.leonardonavesworking.chatgpt.site";
+
+/** The static copy that anyone can open. */
+export const PAGES_SITE_URL = "https://navesz.github.io/constellation";
+
+/** Paths where the app itself can live; anything else in a shared link is refused. */
+export const APP_ROOT_PATHS: readonly string[] = ["/", `${new URL(PAGES_SITE_URL).pathname}/`];
+
+/** Where scripts/build-pages.mjs writes the contracts that the API would serve. */
+export const STATIC_CONTRACT_PATHS = {
+  openApi: "/contracts/openapi.json",
+  auditSchema: "/contracts/audit-schema-2.json",
+  exportSchema: "/contracts/export-schema-2.json",
+} as const;
+
+/** An address inside the app, wherever its root is. */
+export function sitePath(path: string) {
+  return `${BASE_PATH}${path}`;
+}
 
 const PUBLIC_SITE_ORIGIN = new URL(PUBLIC_SITE_URL).origin;
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);

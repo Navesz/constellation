@@ -16,6 +16,9 @@
     "dev": "vinext dev",
     "build": "vinext build",
     "start": "vinext start",
+    "build:pages": "node --experimental-strip-types scripts/build-pages.mjs",
+    "featured": "node --experimental-strip-types scripts/update-featured.mjs",
+    "sky": "node --experimental-strip-types scripts/sky.mjs",
     "test": "npm run build && node --experimental-strip-types --test tests/*.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next"
   },
